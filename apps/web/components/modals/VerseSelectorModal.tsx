@@ -2,26 +2,34 @@
 /**
  * VerseSelectorModal.tsx
  *
- * Centered modal for selecting a verse range within a chapter.
- * Two inputs (one hidden beneath the other) provide dual-thumb behaviour.
- * A verse bubble row (≤30 verses) or dot grid (>30 verses) visualises state.
+ * Picks the verses of one chapter that were read. Every verse is a button:
+ * tap the first verse read, then the last; a third tap starts again. Verses
+ * already read are filled in. "whole chapter" marks the rest of the chapter.
+ * Close (or Escape, or a tap outside) leaves without changing anything.
+ * When the day has more than one chapter, the arrows next to the title move
+ * between them without closing the picker.
  *
- * Entry: opacity 0 + scale(0.96) → opacity 1 + scale(1), 280ms.
- * Exit: opacity 1 → opacity 0, 200ms.
- * Overlay: var(--modal-overlay-bg) with backdrop-filter blur(12px).
- * While open the page behind doesn't scroll; on close, focus goes back to
- * whatever opened it (the chapter tile).
+ * Keyboard: the verses are one tab stop; the arrow keys, Home and End move
+ * between them, Enter or Space picks one. Escape closes.
+ *
+ * A sheet from the bottom on phones, a centred dialog on wider screens (the
+ * layout and the enter/exit motion live in globals.css). While open the page
+ * behind doesn't scroll; on close, focus goes back to whatever opened it.
  */
 import {
   useState,
   useEffect,
   useRef,
   type CSSProperties,
-  type ChangeEvent,
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
 import { Button } from '../ui/Button';
+
+interface ChapterLink {
+  name: string;
+  onSelect: () => void;
+}
 
 interface VerseSelectorModalProps {
   isOpen: boolean;
@@ -30,6 +38,9 @@ interface VerseSelectorModalProps {
   readVerseNumbers: Set<number>; // 1-based verse numbers already read
   /** False while the chapter's verses are still loading — actions disabled */
   isReady?: boolean;
+  /** The day's chapter before / after this one, when there is one */
+  previousChapter?: ChapterLink | undefined;
+  nextChapter?: ChapterLink | undefined;
   onMarkFull: () => void;
   onSaveRange: (startVerse: number, endVerse: number) => void;
   onClose: () => void;
@@ -38,23 +49,33 @@ interface VerseSelectorModalProps {
 
 const EXIT_TRANSITION_MS = 200;
 
+const FOCUSABLE =
+  'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function VerseSelectorModal({
   isOpen,
   chapterName,
   totalVerses,
   readVerseNumbers,
   isReady = true,
+  previousChapter,
+  nextChapter,
   onMarkFull,
   onSaveRange,
   onClose,
   onExited,
 }: VerseSelectorModalProps) {
-  const [startVerse, setStartVerse] = useState(1);
-  const [endVerse, setEndVerse] = useState(totalVerses);
+  // The first verse tapped, and the last (null until the second tap).
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const [end, setEnd] = useState<number | null>(null);
+  const [focusVerse, setFocusVerse] = useState(1);
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [visible, setVisible] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  const firstUnread = firstUnreadVerse(totalVerses, readVerseNumbers);
 
   // Escape key to close
   useEffect(() => {
@@ -78,16 +99,13 @@ export function VerseSelectorModal({
     };
   }, [isOpen]);
 
-  // Reset range when modal opens for a new chapter
+  // Show / hide, and focus the sheet so screen readers announce the dialog.
   useEffect(() => {
     let focusTimeout: ReturnType<typeof setTimeout> | null = null;
 
     if (isOpen) {
       setShouldRender(true);
-      setStartVerse(1);
-      setEndVerse(totalVerses);
       setVisible(true);
-      // Focus the sheet on next tick so screen readers announce the dialog
       focusTimeout = setTimeout(() => sheetRef.current?.focus(), 50);
     } else {
       setVisible(false);
@@ -96,7 +114,23 @@ export function VerseSelectorModal({
     return () => {
       if (focusTimeout !== null) clearTimeout(focusTimeout);
     };
-  }, [isOpen, totalVerses]);
+  }, [isOpen]);
+
+  // A fresh selection for each chapter, starting at its first unread verse.
+  useEffect(() => {
+    if (!isOpen) return;
+    setAnchor(null);
+    setEnd(null);
+    setFocusVerse(firstUnread);
+    const t = setTimeout(() => {
+      gridRef.current
+        ?.querySelector<HTMLElement>(`[data-verse="${firstUnread}"]`)
+        ?.scrollIntoView?.({ block: 'nearest' });
+    }, 60);
+    return () => clearTimeout(t);
+    // Only when the chapter changes or the picker opens, not on every read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, chapterName]);
 
   useEffect(() => {
     if (isOpen) return;
@@ -112,522 +146,275 @@ export function VerseSelectorModal({
 
   function handleSheetKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key !== 'Tab') return;
-    const focusable = sheetRef.current?.querySelectorAll<HTMLElement>(
-      'button, input, [tabindex]:not([tabindex="-1"])'
-    );
+    const focusable = sheetRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE);
     if (!focusable || focusable.length === 0) return;
     const first = focusable[0]!;
     const last = focusable[focusable.length - 1]!;
     if (e.shiftKey) {
-      if (document.activeElement === first) {
+      if (document.activeElement === first || document.activeElement === sheetRef.current) {
         e.preventDefault();
         last.focus();
       }
-    } else {
-      if (document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
+    } else if (document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
     }
   }
 
-  function handleStartChange(e: ChangeEvent<HTMLInputElement>) {
-    const val = Number(e.target.value);
-    setStartVerse(Math.min(val, endVerse));
+  function moveFocus(verse: number) {
+    const v = Math.min(Math.max(verse, 1), totalVerses);
+    setFocusVerse(v);
+    gridRef.current?.querySelector<HTMLElement>(`[data-verse="${v}"]`)?.focus();
   }
 
-  function handleEndChange(e: ChangeEvent<HTMLInputElement>) {
-    const val = Number(e.target.value);
-    setEndVerse(Math.max(val, startVerse));
+  function handleGridKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const columns = gridColumns(gridRef.current);
+    const moves: Record<string, number> = {
+      ArrowRight: focusVerse + 1,
+      ArrowLeft: focusVerse - 1,
+      ArrowDown: focusVerse + columns,
+      ArrowUp: focusVerse - columns,
+      Home: 1,
+      End: totalVerses,
+    };
+    const target = moves[e.key];
+    if (target === undefined) return;
+    e.preventDefault();
+    moveFocus(target);
+  }
+
+  function pickVerse(verse: number) {
+    setFocusVerse(verse);
+    if (anchor === null || end !== null) {
+      setAnchor(verse);
+      setEnd(null);
+    } else {
+      setEnd(verse);
+    }
   }
 
   function handleOverlayClick(e: MouseEvent<HTMLDivElement>) {
     if (e.target === overlayRef.current) onClose();
   }
 
-  function handleSave() {
-    onSaveRange(startVerse, endVerse);
-  }
-
-  function handleMarkFull() {
-    onMarkFull();
-  }
-
   if (!shouldRender) return null;
 
-  const overlayStyle: CSSProperties = {
-    position: 'fixed',
-    inset: 0,
-    zIndex: 50,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 'var(--space-4)',
-  };
+  const from = anchor === null ? null : Math.min(anchor, end ?? anchor);
+  const to = anchor === null ? null : Math.max(anchor, end ?? anchor);
+  let newVerses = 0;
+  if (from !== null && to !== null) {
+    for (let v = from; v <= to; v++) if (!readVerseNumbers.has(v)) newVerses++;
+  }
+  const allRead = readVerseNumbers.size >= totalVerses;
 
-  const sheetStyle: CSSProperties = {
-    width: '100%',
-    backgroundColor: 'var(--color-bg-elevated)',
-    borderRadius: 'var(--radius-xl)',
-    padding: 'var(--space-8)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 'var(--space-6)',
-    opacity: visible ? 1 : 0,
-    transform: visible ? 'scale(1)' : 'scale(0.96)',
-    transition: `opacity ${visible ? '280ms' : '200ms'} var(--easing-standard), transform ${visible ? '280ms' : '200ms'} var(--easing-standard)`,
-    maxHeight: '90vh',
-    overflowY: 'auto',
-    boxShadow: 'var(--shadow-floating)',
-  };
+  const instruction =
+    from === null
+      ? allRead
+        ? 'every verse here is read'
+        : 'tap the first verse you read, then the last'
+      : end === null
+        ? `verse ${from} · now tap the last verse you read`
+        : `verses ${from}–${to} · tap a verse to start again`;
 
-  const rangeWrapStyle: CSSProperties = {
-    position: 'relative',
-    height: '2rem',
-    display: 'flex',
-    alignItems: 'center',
-  };
-
-  const rangeInputBase: CSSProperties = {
-    position: 'absolute',
-    top: 0,
-    width: '100%',
-    height: '100%',
-    appearance: 'none' as const,
-    WebkitAppearance: 'none' as const,
-    background: 'transparent',
-    outline: 'none',
-    pointerEvents: 'none',
-    cursor: 'pointer',
-    touchAction: 'none',
-  };
-
-  const selectedCount = endVerse - startVerse + 1;
-  const showBubbles = totalVerses <= 30;
+  const saveLabel =
+    from === null
+      ? 'mark verses read'
+      : newVerses === 0
+        ? 'already read'
+        : `mark ${newVerses} ${newVerses === 1 ? 'verse' : 'verses'} read`;
 
   return (
-    <>
-      {/* Range input styles live in globals.css */}
-
+    <div
+      ref={overlayRef}
+      onClick={handleOverlayClick}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="verse-selector-heading"
+      aria-describedby="verse-selector-instruction"
+      className="verse-selector-overlay"
+      data-visible={visible}
+    >
       <div
-        ref={overlayRef}
-        style={overlayStyle}
-        onClick={handleOverlayClick}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="verse-selector-heading"
-        aria-describedby="verse-selector-preview"
-        className="verse-selector-overlay"
+        ref={sheetRef}
+        tabIndex={-1}
+        onKeyDown={handleSheetKeyDown}
+        className="verse-selector-sheet"
+        style={sheetStyle}
       >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+          <h2 id="verse-selector-heading" style={headingStyle}>
+            {chapterName}
+          </h2>
+          {(previousChapter || nextChapter) && (
+            <div style={{ display: 'flex', gap: 'var(--space-1)', flexShrink: 0 }}>
+              <IconButton
+                label={previousChapter ? `previous chapter, ${previousChapter.name}` : 'no previous chapter'}
+                disabled={!previousChapter}
+                onClick={() => previousChapter?.onSelect()}
+                path="M14.5 6 8.5 12l6 6"
+              />
+              <IconButton
+                label={nextChapter ? `next chapter, ${nextChapter.name}` : 'no next chapter'}
+                disabled={!nextChapter}
+                onClick={() => nextChapter?.onSelect()}
+                path="m9.5 6 6 6-6 6"
+              />
+            </div>
+          )}
+          <IconButton label="close" disabled={false} onClick={onClose} path="M6.5 6.5l11 11M17.5 6.5l-11 11" plain />
+        </div>
+
+        <p id="verse-selector-instruction" aria-live="polite" style={instructionStyle}>
+          {instruction}
+        </p>
+
         <div
-          ref={sheetRef}
-          style={sheetStyle}
-          tabIndex={-1}
-          onKeyDown={handleSheetKeyDown}
-          className="verse-selector-sheet"
+          ref={gridRef}
+          role="group"
+          aria-label={`verses of ${chapterName}`}
+          onKeyDown={handleGridKeyDown}
+          className="verse-selector-grid"
         >
-          {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div>
-              <h2
-                id="verse-selector-heading"
-                style={{
-                  fontFamily: 'var(--font-headline)',
-                  fontSize: '1.5rem',
-                  fontWeight: 300,
-                  color: 'var(--color-primary)',
-                  textTransform: 'lowercase',
-                  margin: 0,
-                  letterSpacing: '-0.01em',
-                }}
+          {Array.from({ length: totalVerses }, (_, i) => {
+            const verse = i + 1;
+            const isRead = readVerseNumbers.has(verse);
+            const isSelected = from !== null && to !== null && verse >= from && verse <= to;
+            return (
+              <button
+                key={verse}
+                type="button"
+                data-verse={verse}
+                tabIndex={verse === focusVerse ? 0 : -1}
+                aria-pressed={isSelected}
+                aria-label={isRead ? `verse ${verse}, read` : `verse ${verse}`}
+                onClick={() => pickVerse(verse)}
+                className="verse-selector-verse"
+                style={verseStyle(isRead, isSelected, verse === from || verse === to)}
               >
-                verse selector
-              </h2>
-              <p
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '0.8125rem',
-                  color: 'var(--color-text-muted)',
-                  textTransform: 'lowercase',
-                  marginTop: 'var(--space-1)',
-                  letterSpacing: '0.02em',
-                }}
-              >
-                choose the verses you read
-              </p>
-            </div>
-            <button
-              onClick={onClose}
-              aria-label="close"
-              style={{
-                background: 'var(--color-bg-surface)',
-                border: 'none',
-                cursor: 'pointer',
-                padding: 'var(--space-2)',
-                color: 'var(--color-text-muted)',
-                fontSize: '1rem',
-                lineHeight: 1,
-                borderRadius: 'var(--radius-full)',
-                width: '2rem',
-                height: '2rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                transition: 'background-color var(--duration-base)',
-              }}
-            >
-              ✕
-            </button>
-          </div>
+                {verse}
+              </button>
+            );
+          })}
+        </div>
 
-          {/* Info grid — chapter name + selected range */}
-          <div
-            style={{}}
-            className="verse-selector-meta-grid"
-          >
-            <div>
-              <p
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '0.6875rem',
-                  fontWeight: 500,
-                  color: 'var(--color-text-muted)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.12em',
-                  marginBottom: 'var(--space-1)',
-                }}
-              >
-                current chapter
-              </p>
-              <p
-                style={{
-                  fontFamily: 'var(--font-headline)',
-                  fontSize: '1.875rem',
-                  fontWeight: 300,
-                  color: 'var(--color-text-primary)',
-                  textTransform: 'lowercase',
-                  lineHeight: 1.1,
-                }}
-              >
-                {chapterName}
-              </p>
-            </div>
-            <div>
-              <p
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '0.6875rem',
-                  fontWeight: 500,
-                  color: 'var(--color-text-muted)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.12em',
-                  marginBottom: 'var(--space-1)',
-                }}
-              >
-                selected range
-              </p>
-              <p
-                style={{
-                  fontFamily: 'var(--font-headline)',
-                  fontSize: '1.875rem',
-                  fontWeight: 300,
-                  color: 'var(--color-text-primary)',
-                  textTransform: 'lowercase',
-                  lineHeight: 1.1,
-                }}
-              >
-                v. {startVerse} — {endVerse}
-              </p>
-            </div>
-          </div>
-
-          {/* Range container */}
-          <div
-            style={{
-              backgroundColor: 'var(--color-bg-surface)',
-              borderRadius: 'var(--radius-xl)',
-              padding: 'var(--space-6)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 'var(--space-4)',
+        <div className="verse-selector-actions">
+          <Button variant="ghost" size="md" onClick={onMarkFull} disabled={!isReady || allRead}>
+            whole chapter
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            disabled={!isReady || from === null || to === null || newVerses === 0}
+            onClick={() => {
+              if (from !== null && to !== null) onSaveRange(from, to);
             }}
           >
-            {/* Labels row */}
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '0.6875rem',
-                  fontWeight: 500,
-                  color: 'var(--color-text-muted)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
-                }}
-              >
-                start verse
-              </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '0.6875rem',
-                  fontWeight: 500,
-                  color: 'var(--color-text-muted)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
-                }}
-              >
-                end verse
-              </span>
-            </div>
-
-            {/* Dual-thumb range slider */}
-            <div>
-              <div
-                style={{
-                  height: '4px',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: 'var(--color-bg-elevated)',
-                  marginBottom: 'var(--space-3)',
-                  position: 'relative',
-                }}
-              >
-                {/* Filled track between thumbs */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    height: '100%',
-                    backgroundColor: 'var(--color-primary)',
-                    borderRadius: 'var(--radius-full)',
-                    left: `${((startVerse - 1) / Math.max(totalVerses - 1, 1)) * 100}%`,
-                    right: `${((totalVerses - endVerse) / Math.max(totalVerses - 1, 1)) * 100}%`,
-                  }}
-                />
-              </div>
-              <div style={rangeWrapStyle}>
-                <input
-                  type="range"
-                  min={1}
-                  max={totalVerses}
-                  value={startVerse}
-                  onChange={handleStartChange}
-                  className="verse-range-input"
-                  style={{ ...rangeInputBase, zIndex: startVerse > totalVerses / 2 ? 5 : 3 }}
-                  aria-label="start verse"
-                />
-                <input
-                  type="range"
-                  min={1}
-                  max={totalVerses}
-                  value={endVerse}
-                  onChange={handleEndChange}
-                  className="verse-range-input"
-                  style={{ ...rangeInputBase, zIndex: startVerse > totalVerses / 2 ? 3 : 5 }}
-                  aria-label="end verse"
-                />
-              </div>
-            </div>
-
-            {/* Verse bubbles or dot grid */}
-            {showBubbles ? (
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: 'var(--space-2)',
-                }}
-                aria-label="verse grid"
-                role="img"
-              >
-                {Array.from({ length: totalVerses }, (_, i) => {
-                  const verseNum = i + 1;
-                  const isRead = readVerseNumbers.has(verseNum);
-                  const isSelected = verseNum >= startVerse && verseNum <= endVerse;
-
-                  const bg = isRead
-                    ? 'var(--color-primary)'
-                    : isSelected
-                    ? 'var(--chapter-partial-fill)'
-                    : 'var(--color-bg-elevated)';
-
-                  const color = isRead
-                    ? 'var(--color-on-primary)'
-                    : isSelected
-                    ? 'var(--color-primary)'
-                    : 'var(--color-text-muted)';
-
-                  return (
-                    <div
-                      key={verseNum}
-                      title={`verse ${verseNum}`}
-                      style={{
-                        width: '2.5rem',
-                        height: '2.5rem',
-                        borderRadius: 'var(--radius-full)',
-                        backgroundColor: bg,
-                        color,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontFamily: 'var(--font-headline)',
-                        fontSize: '0.75rem',
-                        fontWeight: isRead ? 600 : 400,
-                        transition: `background-color var(--duration-fast) var(--easing-standard), color var(--duration-fast) var(--easing-standard)`,
-                        border: isRead || isSelected ? 'none' : '1px solid var(--color-outline)',
-                      }}
-                    >
-                      {verseNum}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(6, 1fr)',
-                  gap: 'var(--space-1)',
-                }}
-                aria-label="verse grid"
-                role="img"
-              >
-                {Array.from({ length: totalVerses }, (_, i) => {
-                  const verseNum = i + 1;
-                  const isRead = readVerseNumbers.has(verseNum);
-                  const isSelected = verseNum >= startVerse && verseNum <= endVerse;
-
-                  const dotColor = isRead
-                    ? 'var(--color-primary)'
-                    : isSelected
-                    ? 'var(--chapter-partial-fill)'
-                    : 'var(--color-bg-elevated)';
-
-                  return (
-                    <div
-                      key={verseNum}
-                      title={`verse ${verseNum}`}
-                      style={{
-                        aspectRatio: '1',
-                        borderRadius: 'var(--radius-sm)',
-                        backgroundColor: dotColor,
-                        transition: `background-color var(--duration-fast) var(--easing-standard)`,
-                        border: isRead || isSelected ? 'none' : '1px solid var(--color-outline)',
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Total selection count */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '0.8125rem',
-                  color: 'var(--color-text-secondary)',
-                  textTransform: 'lowercase',
-                }}
-              >
-                total selection: <strong style={{ color: 'var(--color-text-primary)' }}>{selectedCount}</strong> {selectedCount === 1 ? 'verse' : 'verses'}
-              </span>
-            </div>
-          </div>
-
-          {/* Preview section */}
-          <div
-            style={{
-              borderTop: '1px solid var(--color-outline)',
-              paddingTop: 'var(--space-4)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 'var(--space-2)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-              {/* Book icon SVG */}
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                <rect x="1" y="1" width="12" height="12" rx="2" stroke="currentColor" strokeWidth="1.25" fill="none"/>
-                <line x1="4" y1="4" x2="10" y2="4" stroke="currentColor" strokeWidth="1" strokeLinecap="round"/>
-                <line x1="4" y1="6.5" x2="10" y2="6.5" stroke="currentColor" strokeWidth="1" strokeLinecap="round"/>
-                <line x1="4" y1="9" x2="7" y2="9" stroke="currentColor" strokeWidth="1" strokeLinecap="round"/>
-              </svg>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: '0.6875rem',
-                  fontWeight: 500,
-                  color: 'var(--color-text-muted)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
-                }}
-              >
-                preview
-              </span>
-            </div>
-            <p
-              id="verse-selector-preview"
-              style={{
-                fontFamily: 'var(--font-body)',
-                fontSize: '0.875rem',
-                fontStyle: 'italic',
-                color: 'var(--color-text-muted)',
-                textTransform: 'lowercase',
-                lineHeight: 1.6,
-              }}
-            >
-              {chapterName} · verses {startVerse}–{endVerse} · select verses to mark your reading progress.
-            </p>
-          </div>
-
-          {/* Action buttons */}
-          <div
-            style={{}}
-            className="verse-selector-actions"
-          >
-            {/* Mark full chapter — left side */}
-            <button
-              type="button"
-              onClick={handleMarkFull}
-              disabled={!isReady}
-              style={{
-                opacity: isReady ? 1 : 0.5,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 'var(--space-2)',
-                fontFamily: 'var(--font-headline)',
-                fontSize: '0.875rem',
-                fontWeight: 500,
-                color: 'var(--color-primary)',
-                textTransform: 'lowercase',
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                padding: 'var(--space-2) var(--space-3)',
-                borderRadius: 'var(--radius-full)',
-                transition: 'background-color var(--duration-base)',
-              }}
-            >
-              {/* done_all icon — double check SVG */}
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M1 8l3.5 3.5L11 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M5 8l3.5 3.5L15 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-              mark full chapter
-            </button>
-
-            {/* Cancel + Save — right side */}
-            <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-              <Button variant="ghost" size="md" onClick={onClose}>
-                cancel
-              </Button>
-              <Button variant="primary" size="md" onClick={handleSave} disabled={!isReady}>
-                save selection
-              </Button>
-            </div>
-          </div>
+            {saveLabel}
+          </Button>
         </div>
       </div>
-    </>
+    </div>
   );
+}
+
+function firstUnreadVerse(total: number, read: Set<number>): number {
+  for (let v = 1; v <= total; v++) if (!read.has(v)) return v;
+  return 1;
+}
+
+/** How many verses sit on one row of the grid (for the up/down arrows). */
+function gridColumns(grid: HTMLElement | null): number {
+  const buttons = grid?.querySelectorAll<HTMLElement>('[data-verse]');
+  if (!buttons || buttons.length === 0) return 1;
+  const top = buttons[0]!.offsetTop;
+  let n = 0;
+  while (n < buttons.length && buttons[n]!.offsetTop === top) n++;
+  return Math.max(n, 1);
+}
+
+function IconButton({
+  label,
+  disabled,
+  onClick,
+  path,
+  plain = false,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  path: string;
+  /** No outline — for "close", so it doesn't read as a third arrow */
+  plain?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`verse-selector-icon-btn${plain ? ' verse-selector-icon-btn--plain' : ''}`}
+    >
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={path} />
+      </svg>
+    </button>
+  );
+}
+
+const sheetStyle: CSSProperties = {
+  backgroundColor: 'var(--color-bg-elevated)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 'var(--space-4)',
+  boxShadow: 'var(--shadow-floating)',
+  outline: 'none',
+};
+
+const headingStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  fontFamily: 'var(--font-headline)',
+  fontSize: '1.375rem',
+  fontWeight: 700,
+  letterSpacing: '-0.015em',
+  color: 'var(--color-text-primary)',
+  margin: 0,
+};
+
+const instructionStyle: CSSProperties = {
+  fontFamily: 'var(--font-body)',
+  fontSize: '0.9375rem',
+  color: 'var(--color-text-secondary)',
+  margin: 'calc(-1 * var(--space-2)) 0 0',
+  fontVariantNumeric: 'tabular-nums',
+};
+
+function verseStyle(isRead: boolean, isSelected: boolean, isEnd: boolean): CSSProperties {
+  // Read verses look the same inside a selection: there's nothing to add.
+  if (isRead) {
+    return {
+      backgroundColor: 'var(--color-primary)',
+      color: 'var(--color-on-primary)',
+      borderColor: 'var(--color-primary)',
+    };
+  }
+  if (isSelected) {
+    return {
+      backgroundColor: 'var(--color-primary-fixed)',
+      color: 'var(--color-primary)',
+      borderColor: isEnd ? 'var(--color-primary)' : 'var(--color-primary-fixed)',
+      fontWeight: 700,
+    };
+  }
+  return {};
 }

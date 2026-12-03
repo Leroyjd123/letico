@@ -102,100 +102,147 @@ body {
   min-height: 100%;
 }
 
-/* ─── Verse range slider thumb ──────────────────────────────────────────────── */
-.verse-range-input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  cursor: pointer;
-  pointer-events: all;
-  border: 2px solid var(--color-bg-elevated);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.18);
-  transition: transform 0.2s ease;
-}
-
-.verse-range-input:active::-webkit-slider-thumb {
-  transform: scale(1.15);
-}
-
-.verse-range-input::-moz-range-thumb {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  cursor: pointer;
-  pointer-events: all;
-  border: 2px solid var(--color-bg-elevated);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.18);
-  transition: transform 0.2s ease;
-}
-
-.verse-range-input:active::-moz-range-thumb {
-  transform: scale(1.15);
-}
-
-/* Make the default track invisible — the custom track div handles visuals */
-.verse-range-input::-webkit-slider-runnable-track {
-  background: transparent;
-}
-
-.verse-range-input::-moz-range-track {
-  background: transparent;
-  height: 0;
-}
-
 /* ─── Bottom navigation ─────────────────────────────────────────────────────── */
 .app-nav {
   background: var(--color-bg-page);
   border-top: 1px solid var(--color-outline);
 }
 
+/* ─── Verse picker ──────────────────────────────────────────────────────────── */
+/* A centred dialog on wide screens, a sheet from the bottom on phones. */
 .verse-selector-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
   background: var(--modal-overlay-bg);
+  opacity: 0;
+  transition: opacity 200ms var(--easing-standard);
+}
+
+.verse-selector-overlay[data-visible='true'] {
+  opacity: 1;
+  transition-duration: 280ms;
 }
 
 .verse-selector-sheet {
-  width: min(42rem, 100%);
+  width: min(30rem, 100%);
+  max-height: min(90vh, 44rem);
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+  transform: scale(0.97);
+  transition: transform 200ms var(--easing-standard);
 }
 
-.verse-selector-meta-grid {
+.verse-selector-overlay[data-visible='true'] .verse-selector-sheet {
+  transform: none;
+  transition-duration: 280ms;
+}
+
+.verse-selector-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+  gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+  /* room for the focus ring inside the scroll box */
+  padding: 3px;
+  margin: -3px;
+}
+
+.verse-selector-verse {
+  height: 2.75rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--chapter-unread-border);
+  background: var(--color-bg-page);
+  color: var(--color-text-secondary);
+  font-family: var(--font-headline);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-fast) var(--easing-standard),
+              border-color var(--duration-fast) var(--easing-standard),
+              color var(--duration-fast) var(--easing-standard);
+}
+
+.verse-selector-verse:hover {
+  border-color: var(--color-primary);
+}
+
+.verse-selector-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-outline);
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.verse-selector-icon-btn:hover:not(:disabled) {
+  background: var(--color-bg-surface);
+}
+
+.verse-selector-icon-btn--plain {
+  border-color: transparent;
+  margin-right: calc(-1 * var(--space-2));
+  color: var(--color-text-secondary);
+}
+
+.verse-selector-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .verse-selector-actions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
-  flex-wrap: wrap;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-outline);
+}
+
+.verse-selector-actions > .lectio-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: var(--space-3) !important;
+  padding-right: var(--space-3) !important;
+}
+
+.verse-selector-actions > .lectio-btn--primary {
+  flex-grow: 1.6;
 }
 
 @media (max-width: 640px) {
+  .verse-selector-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
   .verse-selector-sheet {
     width: 100%;
-    max-height: min(90vh, 44rem);
+    max-height: 85vh;
+    padding: var(--space-6) var(--page-gutter) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    transform: translateY(2rem);
   }
+}
 
-  .verse-selector-actions {
-    align-items: stretch;
+@media (prefers-reduced-motion: reduce) {
+  .verse-selector-overlay,
+  .verse-selector-sheet {
+    transition: none;
   }
-
-  .verse-selector-actions > :first-child {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .verse-selector-actions > :last-child {
-    width: 100%;
-  }
-
-  .verse-selector-actions > :last-child .lectio-btn {
-    flex: 1;
+  .verse-selector-sheet {
+    transform: none;
   }
 }
 

@@ -7,7 +7,7 @@ A quiet, guilt-free Bible reading companion. Lectio tracks your reading progress
 ## What it does
 
 - Shows today's daily reading passage (Genesis to Revelation in 365 days)
-- Tap a chapter tile to mark it read; long-press to select a specific verse range
+- Tap a chapter tile to mark it read; "choose verses" (or holding a tile) opens the verse picker: tap the first verse read, then the last
 - Opens the passage directly in jw.org with one tap
 - Tracks progress without pressure — a quiet "days in a row" count, no badges, no leaderboards
 - Works offline: reads queue to IndexedDB and sync on reconnect

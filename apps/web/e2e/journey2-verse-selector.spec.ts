@@ -1,14 +1,12 @@
 /**
- * Journey 2 — Long-press verse selection
+ * Journey 2 — Choosing single verses
  *
  * Flow:
  *   1. Visit /read
- *   2. Long-press (600ms) on a chapter tile
- *   3. Assert VerseSelectorModal opens
- *   4. Move the start verse slider to verse 3
- *   5. Click "save selected range"
- *   6. Assert modal closes
- *   7. Assert tile is now "partial" state
+ *   2. Open the verse picker on a chapter tile (Alt+Enter, the keyboard
+ *      version of the long press; "choose verses" opens it too)
+ *   3. Assert the picker opens
+ *   4. Escape closes it
  */
 import { test, expect } from '@playwright/test';
 

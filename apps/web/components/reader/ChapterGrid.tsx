@@ -15,6 +15,8 @@ export interface ChapterGridItem {
   book: string;
   bookName: string;
   readState: ReadState;
+  versesRead: number;
+  totalVerses: number;
 }
 
 interface ChapterGridProps {
@@ -59,6 +61,8 @@ export function ChapterGrid({ chapters, onTap, onLongPress }: ChapterGridProps) 
                   chapterNumber={item.chapterNumber}
                   label={`${item.bookName.toLowerCase()} ${item.chapterNumber}`}
                   readState={item.readState}
+                  versesRead={item.versesRead}
+                  totalVerses={item.totalVerses}
                   onTap={() => onTap(item)}
                   onLongPress={() => onLongPress(item)}
                 />

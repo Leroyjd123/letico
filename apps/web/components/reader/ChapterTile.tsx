@@ -14,7 +14,8 @@
  * user-select: none prevents text selection on long-press (edge case E11).
  *
  * Active visual feedback: scale(0.94) on pointer down.
- * Hover hint "hold to select verses" fades in on hover (desktop UX).
+ * Hover hint "hold to choose verses" fades in on hover (desktop UX).
+ * A partly read chapter fills from the bottom by the share of verses read.
  */
 import { useState, useRef, type CSSProperties, type PointerEvent, type KeyboardEvent } from 'react';
 
@@ -25,6 +26,9 @@ interface ChapterTileProps {
   /** Accessible name, e.g. "matthew 1" (defaults to "chapter N") */
   label?: string;
   readState: ReadState;
+  /** Verses read and in the chapter — sets the fill of a partly read tile */
+  versesRead?: number;
+  totalVerses?: number;
   onTap: () => void;
   onLongPress: () => void;
 }
@@ -38,10 +42,9 @@ const STATE_STYLES: Record<ReadState, CSSProperties> = {
     border: 'none',
   },
   partial: {
-    backgroundColor: 'var(--color-bg-surface)',
+    backgroundColor: 'var(--color-bg-elevated)',
     color: 'var(--color-text-primary)',
-    border: '1.5px solid var(--color-outline)',
-    backgroundImage: 'linear-gradient(to top, var(--chapter-partial-fill) 50%, transparent 50%)',
+    border: '1.5px solid var(--color-primary)',
   },
   unread: {
     backgroundColor: 'var(--color-bg-elevated)',
@@ -54,6 +57,8 @@ export function ChapterTile({
   chapterNumber,
   label,
   readState,
+  versesRead,
+  totalVerses,
   onTap,
   onLongPress,
 }: ChapterTileProps) {
@@ -108,8 +113,17 @@ export function ChapterTile({
   }
 
   const stateStyle = STATE_STYLES[readState];
+  const hasCounts = versesRead !== undefined && !!totalVerses;
+  // Kept off the very top and bottom so a partly read tile never looks done or untouched.
+  const fillPct = hasCounts ? Math.min(Math.max((versesRead / totalVerses) * 100, 15), 85) : 50;
   const readLabel =
-    readState === 'read' ? 'read' : readState === 'partial' ? 'partially read' : 'unread';
+    readState === 'read'
+      ? 'read'
+      : readState === 'partial'
+        ? hasCounts
+          ? `${versesRead} of ${totalVerses} verses read`
+          : 'partly read'
+        : 'unread';
   const actionHint = readState === 'read' ? 'tap to mark unread' : 'tap to mark read';
 
   return (
@@ -129,6 +143,11 @@ export function ChapterTile({
       onPointerLeave={() => { setHovered(false); handlePointerCancel(); }}
       style={{
         ...stateStyle,
+        ...(readState === 'partial'
+          ? {
+              backgroundImage: `linear-gradient(to top, var(--chapter-partial-fill) ${fillPct}%, transparent ${fillPct}%)`,
+            }
+          : {}),
         position: 'relative',
         display: 'flex',
         alignItems: 'center',
@@ -151,7 +170,7 @@ export function ChapterTile({
       }}
     >
       {/* Chapter number */}
-      <span>{chapterNumber}</span>
+      <span style={{ position: 'relative' }}>{chapterNumber}</span>
 
       {/* Read check mark */}
       {readState === 'read' && (
@@ -200,7 +219,7 @@ export function ChapterTile({
             lineHeight: 1.2,
           }}
         >
-          hold to select verses
+          hold to choose verses
         </span>
 
     </button>

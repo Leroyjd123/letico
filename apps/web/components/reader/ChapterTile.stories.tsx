@@ -11,5 +11,6 @@ export default meta;
 type Story = StoryObj<typeof ChapterTile>;
 
 export const Read: Story = { args: { readState: 'read' } };
-export const Partial: Story = { args: { readState: 'partial' } };
+export const Partial: Story = { args: { readState: 'partial', versesRead: 9, totalVerses: 18 } };
+export const MostlyRead: Story = { args: { readState: 'partial', versesRead: 27, totalVerses: 31 } };
 export const Unread: Story = { args: { readState: 'unread' } };

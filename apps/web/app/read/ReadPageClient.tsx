@@ -34,6 +34,7 @@ import {
   chapterReadState,
   dayCompletionPct,
   dayUnreadVerseIds,
+  firstUnfinishedChapter,
   resumePoint,
   unreadVerseIds,
   applyPending,
@@ -204,6 +205,8 @@ export function ReadPageClient() {
         book: c.book,
         bookName: c.bookName,
         readState: chapterReadState(c),
+        versesRead: c.readVerseIds.length,
+        totalVerses: c.verseIds.length,
       })),
     [planDay],
   );
@@ -230,6 +233,24 @@ export function ReadPageClient() {
 
   function handleLongPress(item: ChapterGridItem) {
     setModal({ chapterId: item.chapterId, isOpen: true });
+  }
+
+  /** "choose verses": opens the picker on the chapter where reading stopped. */
+  function openVersePicker() {
+    const chapter = planDay ? firstUnfinishedChapter(planDay) ?? planDay.chapters[0] : undefined;
+    if (chapter) setModal({ chapterId: chapter.chapterId, isOpen: true });
+  }
+
+  /** The day's chapter next to the open one, for the picker's arrows. */
+  function neighbourChapter(step: -1 | 1) {
+    if (!planDay || !modalChapter) return undefined;
+    const i = planDay.chapters.findIndex((c) => c.chapterId === modalChapter.chapterId);
+    const c = planDay.chapters[i + step];
+    if (!c) return undefined;
+    return {
+      name: `${c.bookName.toLowerCase()} ${c.chapterNumber}`,
+      onSelect: () => setModal({ chapterId: c.chapterId, isOpen: true }),
+    };
   }
 
   function closeModal() {
@@ -421,21 +442,31 @@ export function ReadPageClient() {
 
         {chapterItems.length > 0 && (
           <section aria-labelledby="chapters-heading">
-            <h2
-              id="chapters-heading"
-              style={{
-                fontFamily: 'var(--font-headline)',
-                fontSize: '1.125rem',
-                fontWeight: 700,
-                color: 'var(--color-text-primary)',
-                letterSpacing: '-0.01em',
-                margin: 0,
-              }}
-            >
-              chapters
-            </h2>
-            <p style={{ ...mutedText, fontSize: '0.8125rem', margin: 'var(--space-1) 0 var(--space-4)' }}>
-              tap when read · tap again to undo · hold for single verses
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
+              <h2
+                id="chapters-heading"
+                style={{
+                  fontFamily: 'var(--font-headline)',
+                  fontSize: '1.125rem',
+                  fontWeight: 700,
+                  color: 'var(--color-text-primary)',
+                  letterSpacing: '-0.01em',
+                  margin: 0,
+                }}
+              >
+                chapters
+              </h2>
+              <Button
+                variant="text"
+                size="sm"
+                onClick={openVersePicker}
+                style={{ marginRight: 'calc(-1 * var(--space-4))' }}
+              >
+                choose verses
+              </Button>
+            </div>
+            <p style={{ ...mutedText, fontSize: '0.875rem', margin: '0 0 var(--space-4)' }}>
+              tap a chapter once you&rsquo;ve read it, tap again to undo
             </p>
             <ChapterGrid chapters={chapterItems} onTap={handleTap} onLongPress={handleLongPress} />
           </section>
@@ -448,6 +479,8 @@ export function ReadPageClient() {
           chapterName={`${modalChapter.bookName.toLowerCase()} ${modalChapter.chapterNumber}`}
           totalVerses={modalChapter.verseNumbers[modalChapter.verseNumbers.length - 1] ?? modalChapter.verseIds.length}
           readVerseNumbers={modalReadNums}
+          previousChapter={neighbourChapter(-1)}
+          nextChapter={neighbourChapter(1)}
           onMarkFull={handleMarkFull}
           onSaveRange={handleSaveRange}
           onClose={closeModal}

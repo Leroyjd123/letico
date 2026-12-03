@@ -155,6 +155,18 @@ describe('ReadPageClient', () => {
     expect(screen.queryByText(/sanctuary/i)).not.toBeInTheDocument();
   });
 
+  it('"choose verses" opens the picker where reading stopped, and marks the chosen verses', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'choose verses' }));
+    const dialog = await screen.findByRole('dialog', { name: 'matthew 1' });
+    expect(within(dialog).getByRole('button', { name: /previous chapter, deuteronomy 34/i })).toBeEnabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'verse 1' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'verse 2' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'mark 2 verses read' }));
+    await waitFor(() => expect(record).toHaveBeenCalledWith('mark', [103, 104]));
+    expect(await screen.findByRole('button', { name: /matthew 1, 2 of 3 verses read/i })).toBeInTheDocument();
+  });
+
   it('honours ?day=N from the plan list', async () => {
     search = new URLSearchParams('day=10');
     renderPage();
