@@ -11,4 +11,6 @@ type Story = StoryObj<typeof PlanDayRow>;
 
 export const Today: Story = { args: { isToday: true, completionPct: 60, offsetFromToday: 0 } };
 export const Past: Story = { args: { completionPct: 100, offsetFromToday: -10 } };
+export const EarlierNotRead: Story = { args: { completionPct: 0, offsetFromToday: -5 } };
+export const EarlierStarted: Story = { args: { completionPct: 50, offsetFromToday: -4 } };
 export const Future: Story = { args: { completionPct: 0, offsetFromToday: 20 } };

@@ -29,7 +29,7 @@ export const COLOR_TOKENS = {
   textInverse: '#f6f3ec',
 
   // Accent — warm marigold, for "today" markers only
-  tertiary: '#a8661a',
+  tertiary: '#8a5212', // 5.7:1 on the page — safe for small text
   tertiaryFixed: '#f3e2c4',
 
   // The day's reading panel: the one committed colour surface

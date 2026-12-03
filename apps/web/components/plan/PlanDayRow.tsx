@@ -2,12 +2,16 @@
 /**
  * PlanDayRow.tsx
  *
- * A single row in the 365-day plan list.
- * All days are freely tappable — no locked, disabled, or dimmed states.
- * This follows R2 (no forced reading order): users read ahead or backfill freely.
+ * One day in the plan list: its number, the passage, and how much of it is
+ * read. All days are freely tappable — no locked, disabled, or dimmed states
+ * (R2: read ahead or backfill freely).
  *
- * Layout: day number (small, muted) | passage label | thin progress bar | chevron
- * Today's row: var(--color-bg-elevated) background with subtle shadow.
+ * Four looks, so the list reads at a glance:
+ * - read: a check
+ * - started: a thin bar and its percentage
+ * - earlier day not finished: "not read yet" in the accent colour — a plain
+ *   fact, never "missed" (R4)
+ * - today: a raised card with "today" under the passage
  * Min touch target: 44px height.
  */
 import type { CSSProperties } from 'react';
@@ -29,18 +33,32 @@ export function PlanDayRow({
   label,
   completionPct,
   isToday,
+  offsetFromToday,
   href,
 }: PlanDayRowProps) {
+  const pct = Math.round(completionPct);
+  const isRead = completionPct >= 100;
+  const isStarted = completionPct > 0 && !isRead;
+  const isBehind = offsetFromToday < 0 && !isRead;
+
+  const note = isToday ? 'today' : isBehind && !isStarted ? 'not read yet' : null;
+  const status = isRead
+    ? 'read'
+    : isStarted
+      ? `${pct}% read`
+      : isBehind
+        ? 'not read yet'
+        : 'not started';
+
   const containerStyle: CSSProperties = {
     display: 'flex',
     alignItems: 'center',
     gap: 'var(--space-4)',
-    padding: 'var(--space-4) var(--space-3)',
-    minHeight: '44px',
-    cursor: 'pointer',
+    padding: 'var(--space-3)',
+    minHeight: '3.5rem',
     backgroundColor: isToday ? 'var(--color-bg-elevated)' : 'transparent',
     boxShadow: isToday ? 'var(--shadow-card)' : 'none',
-    borderRadius: isToday ? 'var(--radius-lg)' : '0',
+    borderRadius: 'var(--radius-lg)',
     transition: 'background-color var(--duration-fast) var(--easing-standard)',
     userSelect: 'none',
     WebkitTapHighlightColor: 'transparent',
@@ -49,40 +67,38 @@ export function PlanDayRow({
     color: 'inherit',
   };
 
-  const completionRounded = Math.round(completionPct);
-
   return (
     <Link
       href={href}
+      className="plan-day-row"
       style={containerStyle}
       aria-current={isToday ? 'date' : undefined}
-      aria-label={`day ${dayNumber}, ${label}, ${completionRounded}% complete${isToday ? ', today' : ''}`}
+      aria-label={`day ${dayNumber}, ${label}, ${isToday ? `today, ${status}` : status}`}
     >
-      {/* Day number column */}
+      {/* Day number */}
       <span
+        aria-hidden="true"
         style={{
           fontFamily: 'var(--font-headline)',
-          fontSize: '0.75rem',
-          fontWeight: 500,
+          fontSize: '0.9375rem',
+          fontWeight: isToday ? 700 : 600,
+          fontVariantNumeric: 'tabular-nums',
           color: isToday ? 'var(--color-primary)' : 'var(--color-text-muted)',
-          minWidth: '2.5rem',
-          textTransform: 'lowercase',
-          letterSpacing: '0.02em',
+          minWidth: '2rem',
           flexShrink: 0,
         }}
       >
-        {isToday ? 'today' : `d${dayNumber}`}
+        {dayNumber}
       </span>
 
-      {/* Label + progress bar */}
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 'var(--space-1)' }}>
+      {/* Passage, then a note or the bar */}
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
         <span
           style={{
             fontFamily: 'var(--font-headline)',
-            fontSize: '0.9375rem',
-            fontWeight: isToday ? 600 : 400,
+            fontSize: '1rem',
+            fontWeight: isToday ? 700 : 500,
             color: 'var(--color-text-primary)',
-            textTransform: 'lowercase',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -90,32 +106,47 @@ export function PlanDayRow({
         >
           {label}
         </span>
-        {completionPct > 0 && (
-          <ProgressBar
-            value={completionPct}
-            label={`${completionRounded}% complete`}
-            height={3}
-          />
+        {isStarted && <ProgressBar value={completionPct} label={`${pct}% read`} height={3} />}
+        {note && (
+          <span
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: '0.8125rem',
+              fontWeight: 600,
+              color: isToday ? 'var(--color-primary)' : 'var(--color-tertiary)',
+            }}
+          >
+            {note}
+          </span>
         )}
-      </div>
+      </span>
 
-      {/* Completion % or chevron */}
+      {/* Status */}
       <span
-        style={{
-          fontFamily: 'var(--font-headline)',
-          fontSize: '0.75rem',
-          color: completionPct >= 100
-            ? 'var(--color-success)'
-            : completionPct > 0
-            ? 'var(--color-text-secondary)'
-            : 'var(--color-text-muted)',
-          flexShrink: 0,
-          minWidth: '2rem',
-          textAlign: 'right',
-        }}
         aria-hidden="true"
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          minWidth: '2.25rem',
+          flexShrink: 0,
+          fontFamily: 'var(--font-headline)',
+          fontSize: '0.8125rem',
+          fontWeight: 600,
+          fontVariantNumeric: 'tabular-nums',
+          color: isBehind ? 'var(--color-tertiary)' : 'var(--color-text-secondary)',
+        }}
       >
-        {completionPct >= 100 ? '✓' : completionPct > 0 ? `${completionRounded}%` : '›'}
+        {isRead ? (
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-success)" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m5 12.5 4.5 4.5L19 7.5" />
+          </svg>
+        ) : isStarted ? (
+          `${pct}%`
+        ) : (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m9.5 6 6 6-6 6" />
+          </svg>
+        )}
       </span>
     </Link>
   );

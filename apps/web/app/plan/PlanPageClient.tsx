@@ -8,8 +8,10 @@
  *   1. useAuthContext() → AuthContext
  *   2. GET /api/auth/me → { planId } — the user's active reading plan
  *   3. GET /api/plan/:planId/days/summary → Array<DaySummary> (completion for all 365 days)
- *   4. Scrolls to today's row on first render via a ref
- *   5. Tapping any row → client-side navigation to /read?day=N
+ *   4. Groups the days into weeks of the plan (days 1–7 = week 1)
+ *   5. Scrolls to today's row on first render via a ref; "today" in the
+ *      header scrolls back to it
+ *   6. Tapping any row → client-side navigation to /read?day=N
  *
  * No locked days, no disabled states. R2: all days freely navigable.
  */
@@ -23,10 +25,49 @@ import { PlanDayRow } from '../../components/plan/PlanDayRow';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { RetryButton } from '../../components/ui/RetryButton';
+import { Button } from '../../components/ui/Button';
+
+const DAYS_PER_WEEK = 7;
+
+interface Week {
+  number: number;
+  days: PlanDaySummary[];
+}
+
+function groupByWeek(days: PlanDaySummary[]): Week[] {
+  const weeks: Week[] = [];
+  for (const day of days) {
+    const number = Math.ceil(day.dayNumber / DAYS_PER_WEEK);
+    const last = weeks[weeks.length - 1];
+    if (last && last.number === number) last.days.push(day);
+    else weeks.push({ number, days: [day] });
+  }
+  return weeks;
+}
+
+/** "5 of 7 read", or nothing for a week not started yet */
+function weekProgress(week: Week): string | null {
+  const read = week.days.filter((d) => d.completionPct >= 100).length;
+  const touched = week.days.some((d) => d.completionPct > 0 || d.offsetFromToday <= 0);
+  return touched ? `${read} of ${week.days.length} read` : null;
+}
+
+const weekHeadingStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'baseline',
+  justifyContent: 'space-between',
+  gap: 'var(--space-3)',
+  padding: '0 var(--space-3)',
+  margin: '0 0 var(--space-1)',
+  fontFamily: 'var(--font-headline)',
+  fontSize: '0.9375rem',
+  fontWeight: 700,
+  color: 'var(--color-text-primary)',
+};
 
 export function PlanPageClient() {
   const { auth, userKey } = useAuthContext();
-  const todayRowRef = useRef<HTMLDivElement | null>(null);
+  const todayRowRef = useRef<HTMLLIElement | null>(null);
   const didScroll = useRef(false);
 
   // ── Resolve user's planId ─────────────────────────────────────────────────
@@ -70,6 +111,16 @@ export function PlanPageClient() {
     todayRowRef.current.scrollIntoView({ block: 'center' });
   }, [days]);
 
+  function scrollToToday() {
+    const row = todayRowRef.current;
+    if (!row) return;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    row.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+    row.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
+  }
+
+  const hasToday = !!days?.some((d) => d.isToday);
+
   // ── Auth loading ──────────────────────────────────────────────────────────
   if (auth === null) return <EmptyState title="loading…" />;
 
@@ -83,6 +134,13 @@ export function PlanPageClient() {
       <PageHeader
         title="reading plan"
         subtitle={plan ? `${plan.name} · ${plan.totalDays} days` : '\u00a0'}
+        action={
+          hasToday ? (
+            <Button variant="ghost" size="sm" onClick={scrollToToday}>
+              today
+            </Button>
+          ) : undefined
+        }
         sticky
       />
 
@@ -105,21 +163,38 @@ export function PlanPageClient() {
         </div>
       )}
 
-      {/* 365-day list */}
+      {/* The plan, a week at a time */}
       {!isLoading && days && days.length > 0 && (
-        <div style={{ margin: '0 calc(-1 * var(--space-3))' }}>
-          {days.map((day) => (
-            <div key={day.dayNumber} ref={day.isToday ? todayRowRef : null}>
-              <PlanDayRow
-                dayNumber={day.dayNumber}
-                label={day.label}
-                completionPct={day.completionPct}
-                isToday={day.isToday}
-                offsetFromToday={day.offsetFromToday}
-                href={day.isToday ? '/read' : `/read?day=${day.dayNumber}`}
-              />
-            </div>
-          ))}
+        <div style={{ margin: '0 calc(-1 * var(--space-3))', display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
+          {groupByWeek(days).map((week) => {
+            const progress = weekProgress(week);
+            const first = week.days[0]!.dayNumber;
+            const last = week.days[week.days.length - 1]!.dayNumber;
+            return (
+              <section key={week.number} aria-labelledby={`week-${week.number}`}>
+                <h2 id={`week-${week.number}`} style={weekHeadingStyle}>
+                  <span>week {week.number}</span>
+                  <span style={{ fontFamily: 'var(--font-body)', fontSize: '0.8125rem', fontWeight: 400, color: 'var(--color-text-secondary)' }}>
+                    {progress ? `${progress} · ` : ''}days {first}–{last}
+                  </span>
+                </h2>
+                <ol role="list" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                  {week.days.map((day) => (
+                    <li key={day.dayNumber} ref={day.isToday ? todayRowRef : null}>
+                      <PlanDayRow
+                        dayNumber={day.dayNumber}
+                        label={day.label}
+                        completionPct={day.completionPct}
+                        isToday={day.isToday}
+                        offsetFromToday={day.offsetFromToday}
+                        href={day.isToday ? '/read' : `/read?day=${day.dayNumber}`}
+                      />
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            );
+          })}
         </div>
       )}
 
