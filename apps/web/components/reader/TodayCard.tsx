@@ -188,7 +188,7 @@ export function TodayCard({
               <circle cx="10" cy="10" r="10" fill="var(--color-success)" />
               <path
                 d="M6 10l3 3 5-5"
-                stroke="white"
+                stroke="var(--color-on-primary)"
                 strokeWidth="1.75"
                 strokeLinecap="round"
                 strokeLinejoin="round"

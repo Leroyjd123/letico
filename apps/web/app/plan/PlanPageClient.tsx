@@ -20,7 +20,8 @@ import { useAuthContext } from '../../components/providers/AuthProvider';
 import { getMe, getPlanDaysSummary, listPlans } from '../../lib/api';
 import { queryKeys } from '../../lib/queryKeys';
 import { PlanDayRow } from '../../components/plan/PlanDayRow';
-import { Button } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { RetryButton } from '../../components/ui/RetryButton';
 
 export function PlanPageClient() {
   const { auth, userKey } = useAuthContext();
@@ -28,7 +29,12 @@ export function PlanPageClient() {
   const didScroll = useRef(false);
 
   // ── Resolve user's planId ─────────────────────────────────────────────────
-  const { data: me } = useQuery<MeResult>({
+  const {
+    data: me,
+    isError: meError,
+    isFetching: meFetching,
+    refetch: refetchMe,
+  } = useQuery<MeResult>({
     queryKey: queryKeys.me(userKey),
     queryFn: () => getMe(auth!),
     enabled: auth !== null,
@@ -46,8 +52,9 @@ export function PlanPageClient() {
   const {
     data: days,
     isLoading: daysLoading,
-    isError,
-    refetch,
+    isError: daysError,
+    isFetching: daysFetching,
+    refetch: refetchDays,
   } = useQuery<PlanDaySummary[]>({
     queryKey: queryKeys.planSummary(userKey, me?.planId ?? ''),
     queryFn: () => getPlanDaysSummary(me!.planId!, auth!),
@@ -63,16 +70,11 @@ export function PlanPageClient() {
   }, [days]);
 
   // ── Auth loading ──────────────────────────────────────────────────────────
-  if (auth === null) {
-    return (
-      <div style={{ padding: 'var(--space-8)', textAlign: 'center' }}>
-        <p style={{ fontFamily: 'var(--font-headline)', color: 'var(--color-text-muted)', fontSize: '0.9375rem', textTransform: 'lowercase' }}>
-          loading…
-        </p>
-      </div>
-    );
-  }
+  if (auth === null) return <EmptyState title="loading…" />;
 
+  // Either request failing (profile or days) gets the same retry, never an
+  // endless skeleton.
+  const isError = (meError && !me) || (daysError && !days);
   const isLoading = !isError && (daysLoading || !me);
 
   return (
@@ -151,23 +153,21 @@ export function PlanPageClient() {
 
       {/* Error state */}
       {isError && (
-        <div style={{ padding: 'var(--space-10) var(--space-6)', textAlign: 'center', display: 'grid', gap: 'var(--space-4)', justifyItems: 'center' }}>
-          <p style={{ fontFamily: 'var(--font-headline)', fontSize: '0.9375rem', color: 'var(--color-text-muted)', textTransform: 'lowercase' }}>
-            your plan couldn&apos;t load
-          </p>
-          <Button variant="ghost" size="md" onClick={() => void refetch()}>
-            try again
-          </Button>
-        </div>
+        <EmptyState
+          title="your plan couldn't load"
+          description="check your connection and try again"
+          action={
+            <RetryButton
+              onRetry={() => void (meError && !me ? refetchMe() : refetchDays())}
+              isRetrying={meFetching || daysFetching}
+            />
+          }
+        />
       )}
 
       {/* Empty state */}
       {!isLoading && !isError && (!days || days.length === 0) && (
-        <div style={{ padding: 'var(--space-10) var(--space-6)', textAlign: 'center' }}>
-          <p style={{ fontFamily: 'var(--font-headline)', fontSize: '0.9375rem', color: 'var(--color-text-muted)', textTransform: 'lowercase' }}>
-            your plan will appear here once you start reading
-          </p>
-        </div>
+        <EmptyState title="your plan will appear here once you start reading" />
       )}
     </div>
   );

@@ -24,7 +24,8 @@ export const COLOR_TOKENS = {
   // Text
   textPrimary: '#1b1c1a',
   textSecondary: '#434842',
-  textMuted: '#a8a29e',
+  // ≥ 4.5:1 on every light surface (WCAG AA for body text)
+  textMuted: '#6f6c69',
   textInverse: '#ffffff',
 
   // Tertiary (cool accent)
@@ -45,7 +46,7 @@ export const COLOR_TOKENS = {
   outline: 'rgba(27,28,26,0.1)',
 
   // Semantic states
-  success: '#4a7c59',
+  success: '#487856',
   error: '#b00020',
 } as const;
 
@@ -70,6 +71,11 @@ export const RADIUS_TOKENS = {
   full: '9999px',
 } as const;
 
+/**
+ * Font stacks for environments without next/font (Storybook). In the app,
+ * next/font defines --font-headline / --font-body itself (self-hosted files
+ * with generated family names), so the root layout must NOT emit these.
+ */
 export const FONT_TOKENS = {
   headline: 'Manrope, sans-serif',
   body: 'Inter, sans-serif',
@@ -109,7 +115,8 @@ function toCssVarName(prefix: string, key: string): string {
  * Output example:
  *   --color-bg-page: #faf9f6; --color-bg-surface: #f4f3f0; ...
  */
-export function buildCssTokenString(): string {
+export function buildCssTokenString(options: { includeFonts?: boolean } = {}): string {
+  const { includeFonts = false } = options;
   const declarations: string[] = [];
 
   for (const [key, value] of Object.entries(COLOR_TOKENS)) {
@@ -126,8 +133,12 @@ export function buildCssTokenString(): string {
     declarations.push(`--radius-${key}: ${value}`);
   }
 
-  for (const [key, value] of Object.entries(FONT_TOKENS)) {
-    declarations.push(`--font-${key}: ${value}`);
+  // Off by default: a :root declaration here would override the variables
+  // next/font sets on <html>, and the real font files would never be used.
+  if (includeFonts) {
+    for (const [key, value] of Object.entries(FONT_TOKENS)) {
+      declarations.push(`--font-${key}: ${value}`);
+    }
   }
 
   for (const [key, value] of Object.entries(DURATION_TOKENS)) {

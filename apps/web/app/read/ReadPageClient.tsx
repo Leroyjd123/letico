@@ -18,7 +18,8 @@
  * Because verse ids are part of the response, marking works offline.
  *
  * Architectural invariants:
- *   - All writes go through useVerseRead (→ offline queue → API)
+ *   - All writes go through useVerseRead (→ sync queue → API); queued
+ *     changes are re-applied to every fetch of the day (applyPending)
  *   - Never renders Bible text inline (R7)
  *   - No gamification, no pressure language (R3, R4)
  */
@@ -27,7 +28,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PlanDayChapter, PlanDayView, MeResult } from '@lectio/types';
-import { getPlanToday, getPlanDay, getMe, updateUser } from '../../lib/api';
+import { ApiError, getPlanToday, getPlanDay, getMe, updateUser } from '../../lib/api';
 import { queryKeys } from '../../lib/queryKeys';
 import { localDateString } from '../../lib/dates';
 import {
@@ -36,7 +37,9 @@ import {
   dayUnreadVerseIds,
   firstUnfinishedChapter,
   unreadVerseIds,
+  applyPending,
 } from '../../lib/planDay';
+import { belongsTo, getPendingReads } from '../../lib/offlineQueue';
 import { logger } from '../../lib/logger';
 import { useAuthContext, useSync } from '../../components/providers/AuthProvider';
 import { useVerseRead } from '../../hooks/useVerseRead';
@@ -48,6 +51,8 @@ import { OpenInJWButton } from '../../components/reader/OpenInJWButton';
 import { ContinuePill } from '../../components/reader/ContinuePill';
 import { GuestBackupNudge, shouldShowNudge } from '../../components/reader/GuestBackupNudge';
 import { Button } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { RetryButton } from '../../components/ui/RetryButton';
 
 const NUDGE_CHAPTER_THRESHOLD = 10;
 
@@ -64,6 +69,15 @@ const mutedText: React.CSSProperties = {
   textTransform: 'lowercase',
 };
 
+/** Matches RetryButton, for EmptyState actions that navigate instead. */
+const actionLinkStyle: React.CSSProperties = {
+  fontFamily: 'var(--font-headline)',
+  fontSize: '0.875rem',
+  color: 'var(--color-primary)',
+  textTransform: 'lowercase',
+  padding: 'var(--space-2) var(--space-4)',
+};
+
 const softCard: React.CSSProperties = {
   padding: 'var(--space-4) var(--space-5)',
   backgroundColor: 'var(--color-bg-surface)',
@@ -75,13 +89,18 @@ const softCard: React.CSSProperties = {
 
 export function ReadPageClient() {
   const { auth, userKey, isProvisioning, provisionFailed, retryProvision } = useAuthContext();
-  const { hasPermanentFailure } = useSync();
+  const { hasPermanentFailure, isPersistent } = useSync();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const requestedDay = parseDay(searchParams?.get('day') ?? null);
 
   // ── User profile (plan + start date) ──────────────────────────────────────
-  const { data: me } = useQuery<MeResult>({
+  const {
+    data: me,
+    isError: meError,
+    isFetching: meFetching,
+    refetch: refetchMe,
+  } = useQuery<MeResult>({
     queryKey: queryKeys.me(userKey),
     queryFn: () => getMe(auth!),
     enabled: auth !== null,
@@ -94,11 +113,20 @@ export function ReadPageClient() {
     data: planDay,
     isLoading: planLoading,
     isError: planError,
+    error: planErrorDetail,
+    isFetching: planFetching,
     refetch: refetchPlan,
   } = useQuery<PlanDayView>({
     queryKey: dayKey,
-    queryFn: () =>
-      requestedDay !== null ? getPlanDay(me!.planId!, requestedDay, auth!) : getPlanToday(auth!),
+    queryFn: async () => {
+      const day =
+        requestedDay !== null
+          ? await getPlanDay(me!.planId!, requestedDay, auth!)
+          : await getPlanToday(auth!);
+      // Changes still waiting to sync win over the server's older state.
+      const pending = (await getPendingReads()).filter((item) => belongsTo(item.owner, userKey));
+      return applyPending(day, pending);
+    },
     enabled: auth !== null && (requestedDay === null || !!me?.planId),
     staleTime: 60_000,
   });
@@ -206,30 +234,46 @@ export function ReadPageClient() {
 
   // ── Loading / error states ────────────────────────────────────────────────
   if (auth === null) {
+    return provisionFailed ? (
+      <EmptyState
+        title="we couldn't reach lectio just now"
+        description="check your connection — your reading will be here"
+        action={<RetryButton onRetry={retryProvision} />}
+      />
+    ) : (
+      <EmptyState title={isProvisioning ? 'setting up your reading…' : 'loading…'} />
+    );
+  }
+
+  // A specific day needs the plan id from /auth/me first.
+  if (requestedDay !== null && meError && !planDay) {
     return (
-      <div style={{ padding: 'var(--space-8)', textAlign: 'center', display: 'grid', gap: 'var(--space-4)', justifyItems: 'center' }}>
-        {provisionFailed ? (
-          <>
-            <p style={mutedText}>we couldn&apos;t reach lectio just now</p>
-            <Button variant="ghost" size="md" onClick={retryProvision}>
-              try again
-            </Button>
-          </>
-        ) : (
-          <p style={mutedText}>{isProvisioning ? 'setting up your reading…' : 'loading…'}</p>
-        )}
-      </div>
+      <EmptyState
+        title="this reading couldn't load"
+        description="check your connection and try again"
+        action={<RetryButton onRetry={() => void refetchMe()} isRetrying={meFetching} />}
+      />
     );
   }
 
   if (planError && !planDay) {
-    return (
-      <div style={{ padding: 'var(--space-8)', textAlign: 'center', display: 'grid', gap: 'var(--space-4)', justifyItems: 'center' }}>
-        <p style={mutedText}>this reading couldn&apos;t load</p>
-        <Button variant="ghost" size="md" onClick={() => void refetchPlan()}>
-          try again
-        </Button>
-      </div>
+    const notInPlan =
+      planErrorDetail instanceof ApiError && planErrorDetail.code === 'PLAN_DAY_NOT_FOUND';
+    return notInPlan ? (
+      <EmptyState
+        title={`day ${requestedDay ?? ''} isn't part of your plan`}
+        action={
+          <Link href="/read" style={actionLinkStyle}>
+            back to today
+          </Link>
+        }
+      />
+    ) : (
+      <EmptyState
+        title="this reading couldn't load"
+        description="check your connection and try again"
+        action={<RetryButton onRetry={() => void refetchPlan()} isRetrying={planFetching} />}
+      />
     );
   }
 
@@ -272,7 +316,9 @@ export function ReadPageClient() {
             textAlign: 'center',
           }}
         >
-          some reading hasn&apos;t synced yet — it&apos;s saved on this device and will retry automatically
+          {isPersistent
+            ? 'some reading hasn\u2019t synced yet — it\u2019s saved on this device and will retry automatically'
+            : 'some reading hasn\u2019t synced yet — keep lectio open and it will retry automatically'}
         </div>
       )}
 

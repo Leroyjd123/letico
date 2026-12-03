@@ -1,5 +1,6 @@
 import type { PlanDayView } from '@lectio/types';
 import {
+  applyPending,
   applyToDay,
   chapterReadState,
   dayCompletionPct,
@@ -45,5 +46,18 @@ describe('planDay helpers', () => {
     expect(firstUnfinishedChapter(day)!.chapterId).toBe(1);
     const firstDone = applyToDay(day, 'mark', [1, 3]);
     expect(firstUnfinishedChapter(firstDone)!.chapterId).toBe(2);
+  });
+});
+
+describe('applyPending', () => {
+  it('replays queued changes in order over the fetched day', () => {
+    const result = applyPending(day, [
+      { op: 'mark', verseIds: [4, 5] },
+      { op: 'unmark', verseIds: [2] },
+      { op: 'mark', verseIds: [2] },
+      { op: 'unmark', verseIds: [5] },
+    ]);
+    expect(result.chapters.map((c) => c.readVerseIds)).toEqual([[2], [4]]);
+    expect(applyPending(day, [])).toBe(day);
   });
 });

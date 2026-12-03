@@ -2,7 +2,8 @@ import type { Preview } from '@storybook/react';
 import { buildCssTokenString } from '@lectio/types/tokens';
 import '../app/globals.css';
 
-const cssTokens = buildCssTokenString();
+// Storybook has no next/font, so it needs the plain font stacks.
+const cssTokens = buildCssTokenString({ includeFonts: true });
 
 const preview: Preview = {
   decorators: [

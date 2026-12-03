@@ -81,7 +81,7 @@ export function ContinuePill({ position, isLoading, isError = false }: ContinueP
         ...baseStyle,
         backgroundColor: 'var(--color-primary)',
         color: 'var(--color-on-primary)',
-        boxShadow: '0 8px 40px rgba(77,97,79,0.25)',
+        boxShadow: 'var(--shadow-continue-pill)',
         cursor: 'pointer',
       }}
       aria-label={`continue reading ${position.bookName.toLowerCase()} ${position.chapterNumber}:${position.verseNumber} on jw.org (opens in new tab)`}

@@ -127,7 +127,7 @@ body::before {
   background: var(--color-primary);
   cursor: pointer;
   pointer-events: all;
-  border: 2px solid white;
+  border: 2px solid var(--color-bg-elevated);
   box-shadow: 0 1px 4px rgba(0,0,0,0.18);
   transition: transform 0.2s ease;
 }
@@ -143,7 +143,7 @@ body::before {
   background: var(--color-primary);
   cursor: pointer;
   pointer-events: all;
-  border: 2px solid white;
+  border: 2px solid var(--color-bg-elevated);
   box-shadow: 0 1px 4px rgba(0,0,0,0.18);
   transition: transform 0.2s ease;
 }
@@ -227,8 +227,8 @@ html[data-theme='dark'] {
   --color-primary-fixed: #4d614f;
   --color-on-primary: #1b1c1a;
   --color-text-primary: #e8e6e1;
-  --color-text-secondary: #b5b3ae;
-  --color-text-muted: #6b6965;
+  --color-text-secondary: #d0cecb;
+  --color-text-muted: #aaa8a3;
   --color-text-inverse: #1b1c1a;
   --color-tertiary: #8ab0c4;
   --color-tertiary-fixed: #2a3f4a;
@@ -259,8 +259,8 @@ html[data-theme='sepia'] {
   --color-primary-fixed: #d8e4c0;
   --color-on-primary: #ffffff;
   --color-text-primary: #2c2a25;
-  --color-text-secondary: #5c5850;
-  --color-text-muted: #a09880;
+  --color-text-secondary: #4f4c45;
+  --color-text-muted: #6c6657;
   --color-text-inverse: #ffffff;
   --color-tertiary: #6b5a3a;
   --color-tertiary-fixed: #e8dcc8;
@@ -270,7 +270,7 @@ html[data-theme='sepia'] {
   --color-stat-card-bg: rgba(220, 215, 200, 0.35);
   --color-overlay: rgba(44, 42, 37, 0.25);
   --color-outline: rgba(44, 42, 37, 0.1);
-  --color-success: #5a7a3a;
+  --color-success: #527035;
   --color-error: #9b2335;
   --paper-grain-opacity: 0.024;
   --glass-nav-bg: rgba(245, 240, 232, 0.86);

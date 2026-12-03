@@ -21,6 +21,11 @@ import { getGuestToken, clearGuestToken } from '../../../lib/authStorage';
 
 type Step = 'email' | 'code';
 
+// Shown when the browser blocks site storage: a session can't be kept, so
+// sign-in can't work (reading as a guest still does).
+const STORAGE_BLOCKED =
+  "sign-in needs this site's storage — allow cookies for lectio, then try again";
+
 export function LoginPageClient() {
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
@@ -34,6 +39,10 @@ export function LoginPageClient() {
   async function handleSendCode(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!getBrowserSupabaseClient()) {
+      setError(STORAGE_BLOCKED);
+      return;
+    }
     setIsLoading(true);
     logger.action('otp:send');
     try {
@@ -53,13 +62,18 @@ export function LoginPageClient() {
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    // Checked before verifying so the code isn't used up for nothing.
+    const supabase = getBrowserSupabaseClient();
+    if (!supabase) {
+      setError(STORAGE_BLOCKED);
+      return;
+    }
     setIsLoading(true);
     logger.action('otp:verify');
     try {
       const result = await verifyOtp(email.trim(), code.trim());
 
       // Set the Supabase session on the client so useAuth picks it up via onAuthStateChange
-      const supabase = getBrowserSupabaseClient();
       await supabase.auth.setSession({
         access_token: result.accessToken,
         refresh_token: result.refreshToken,

@@ -8,7 +8,7 @@
  *
  * Entry: opacity 0 + scale(0.96) → opacity 1 + scale(1), 280ms.
  * Exit: opacity 1 → opacity 0, 200ms.
- * Overlay: rgba(250,249,246,0.85) with backdrop-filter blur(12px).
+ * Overlay: var(--modal-overlay-bg) with backdrop-filter blur(12px).
  */
 import {
   useState,
@@ -433,7 +433,7 @@ export function VerseSelectorModal({
                   const bg = isRead
                     ? 'var(--color-primary)'
                     : isSelected
-                    ? 'rgba(77,97,79,0.35)'
+                    ? 'var(--chapter-partial-fill)'
                     : 'var(--color-bg-elevated)';
 
                   const color = isRead
@@ -485,7 +485,7 @@ export function VerseSelectorModal({
                   const dotColor = isRead
                     ? 'var(--color-primary)'
                     : isSelected
-                    ? 'rgba(77,97,79,0.45)'
+                    ? 'var(--chapter-partial-fill)'
                     : 'var(--color-bg-elevated)';
 
                   return (

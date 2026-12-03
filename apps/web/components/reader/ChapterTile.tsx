@@ -164,7 +164,7 @@ export function ChapterTile({
         >
           <path
             d="M2.5 6l2.5 2.5 4.5-4.5"
-            stroke="white"
+            stroke="var(--color-on-primary)"
             strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"

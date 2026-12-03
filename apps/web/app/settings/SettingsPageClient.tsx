@@ -30,6 +30,7 @@ import {
 import { useTheme } from '../../hooks/useTheme';
 import { queryKeys } from '../../lib/queryKeys';
 import { clearGuestToken } from '../../lib/authStorage';
+import { logger } from '../../lib/logger';
 import type { Theme } from '../../hooks/useTheme';
 
 
@@ -86,17 +87,25 @@ export function SettingsPageClient() {
 
   // ── Sign out ──────────────────────────────────────────────────────────────
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
 
   async function handleSignOut() {
     setIsSigningOut(true);
+    setSignOutError(false);
     try {
+      // signOut reports failures (e.g. offline) in its result rather than
+      // throwing; the session is still active then, so don't pretend otherwise.
       const supabase = getBrowserSupabaseClient();
-      await supabase.auth.signOut();
+      const { error } = supabase ? await supabase.auth.signOut() : { error: null };
+      if (error) throw error;
       clearGuestToken();
       queryClient.clear();
       // Full reload on purpose: provisions a fresh guest with a clean slate.
+      // Unsynced reads stay queued for this account (see belongsTo).
       window.location.href = '/read';
-    } catch {
+    } catch (err) {
+      logger.error('auth:sign-out-failed', err);
+      setSignOutError(true);
       setIsSigningOut(false);
     }
   }
@@ -236,6 +245,13 @@ export function SettingsPageClient() {
                 {isSigningOut ? 'signing out…' : 'sign out'}
               </button>
             </div>
+            {signOutError && (
+              <div style={rowStyle} role="status">
+                <span style={{ ...mutedStyle, fontSize: '0.8125rem' }}>
+                  couldn&apos;t sign out — check your connection and try again
+                </span>
+              </div>
+            )}
           </>
         )}
 

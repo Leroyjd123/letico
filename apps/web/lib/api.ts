@@ -44,6 +44,15 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * True when retrying the same request later could succeed: network errors,
+ * 5xx, 401 (token refresh in flight), 408 and 429. Other 4xx never will.
+ */
+export function isTransient(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true; // network error / offline
+  return err.status >= 500 || [401, 408, 429].includes(err.status);
+}
+
 // ── Auth context ─────────────────────────────────────────────────────────────
 
 export type AuthContext =

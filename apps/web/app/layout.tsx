@@ -4,6 +4,7 @@
  * Responsibilities:
  * - Load Manrope and Inter via next/font/google (avoids FOUT)
  * - Inject CSS custom property tokens into :root via buildCssTokenString()
+ *   (fonts excluded: next/font owns --font-headline / --font-body)
  * - Apply font variables to <body>
  * - Wrap children in QueryProvider for React Query
  * - Wrap children in AuthProvider for auth state + Realtime sync

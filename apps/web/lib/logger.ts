@@ -15,9 +15,21 @@ const isDev = process.env.NODE_ENV === 'development';
 
 function isEnabled(): boolean {
   if (typeof window === 'undefined') return false;
-  const stored = localStorage.getItem('lectio_debug');
-  if (stored !== null) return stored === 'true';
+  try {
+    const stored = localStorage.getItem('lectio_debug');
+    if (stored !== null) return stored === 'true';
+  } catch {
+    // storage blocked — logging must never break the action being logged
+  }
   return isDev;
+}
+
+function setFlag(value: 'true' | 'false'): void {
+  try {
+    if (typeof window !== 'undefined') localStorage.setItem('lectio_debug', value);
+  } catch {
+    // ignore
+  }
 }
 
 /* eslint-disable no-console */
@@ -55,11 +67,11 @@ export const logger = {
   },
 
   enable(): void {
-    if (typeof window !== 'undefined') localStorage.setItem('lectio_debug', 'true');
+    setFlag('true');
   },
 
   disable(): void {
-    if (typeof window !== 'undefined') localStorage.setItem('lectio_debug', 'false');
+    setFlag('false');
   },
 };
 /* eslint-enable no-console */

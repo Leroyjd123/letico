@@ -6,7 +6,7 @@
  * App-wide state that every screen needs:
  *   - auth        — bearer (signed in) or guest credentials
  *   - userKey     — stable cache key for the current user
- *   - sync        — the offline queue (one instance for the whole app)
+ *   - sync        — the reading-change queue (one instance for the whole app)
  * Also activates Realtime cross-device sync for signed-in users.
  */
 import { createContext, useContext, useMemo } from 'react';
@@ -35,6 +35,8 @@ const AuthCtx = createContext<AuthContextValue>({
 
 const SyncCtx = createContext<UseOfflineQueueResult>({
   hasPermanentFailure: false,
+  isPersistent: true,
+  record: async () => {},
   flush: async () => {},
 });
 

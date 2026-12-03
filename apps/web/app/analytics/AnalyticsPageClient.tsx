@@ -17,11 +17,19 @@ import { getProgressSummary, getDailyCounts } from '../../lib/api';
 import { StatusCard } from '../../components/analytics/StatusCard';
 import { StatCard } from '../../components/analytics/StatCard';
 import { ProgressGraph } from '../../components/analytics/ProgressGraph';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { RetryButton } from '../../components/ui/RetryButton';
 
 export function AnalyticsPageClient() {
   const { auth, userKey } = useAuthContext();
 
-  const { data: summary, isLoading: summaryLoading } = useQuery({
+  const {
+    data: summary,
+    isLoading: summaryLoading,
+    isError: summaryError,
+    isFetching: summaryFetching,
+    refetch: refetchSummary,
+  } = useQuery({
     queryKey: queryKeys.summary(userKey),
     queryFn: () => getProgressSummary(auth!),
     enabled: auth !== null,
@@ -35,25 +43,11 @@ export function AnalyticsPageClient() {
     staleTime: 60_000,
   });
 
-  // Auth not yet provisioned — show minimal loading text (matches PlanPageClient pattern)
-  if (auth === null) {
-    return (
-      <div style={{ padding: 'var(--space-8)', textAlign: 'center' }}>
-        <p
-          style={{
-            fontFamily: 'var(--font-headline)',
-            color: 'var(--color-text-muted)',
-            fontSize: '0.9375rem',
-            textTransform: 'lowercase',
-          }}
-        >
-          loading…
-        </p>
-      </div>
-    );
-  }
+  // Auth not yet provisioned — same loading state as every other screen
+  if (auth === null) return <EmptyState title="loading…" />;
 
-  const isLoading = summaryLoading || !summary;
+  const isError = summaryError && !summary;
+  const isLoading = !isError && (summaryLoading || !summary);
   const hasReads = summary && summary.totalVersesRead > 0;
   const hasRecentActivity = dailyCounts && dailyCounts.some((d) => d.count > 0);
 
@@ -149,6 +143,14 @@ export function AnalyticsPageClient() {
         </div>
       )}
 
+      {isError && (
+        <EmptyState
+          title="your journey couldn't load"
+          description="check your connection and try again"
+          action={<RetryButton onRetry={() => void refetchSummary()} isRetrying={summaryFetching} />}
+        />
+      )}
+
       {/* Analytics content */}
       {!isLoading && summary && (
         <div
@@ -216,20 +218,7 @@ export function AnalyticsPageClient() {
           )}
 
           {/* Empty state — no reads recorded yet */}
-          {!hasReads && (
-            <div style={{ padding: 'var(--space-8) 0', textAlign: 'center' }}>
-              <p
-                style={{
-                  fontFamily: 'var(--font-headline)',
-                  fontSize: '0.9375rem',
-                  color: 'var(--color-text-muted)',
-                  textTransform: 'lowercase',
-                }}
-              >
-                your reading history will appear here
-              </p>
-            </div>
-          )}
+          {!hasReads && <EmptyState title="your reading history will appear here" />}
         </div>
       )}
     </div>

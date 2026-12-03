@@ -54,3 +54,16 @@ export function applyToDay(day: PlanDayView, op: 'mark' | 'unmark', verseIds: nu
     versesRead: chapters.reduce((n, c) => n + c.readVerseIds.length, 0),
   };
 }
+
+/**
+ * Re-applies still-queued changes, in the order they were made, on top of a
+ * day fetched from the API. A refetch or reload that lands before the sync
+ * finishes then shows what the reader did, not the server's older state.
+ * Replaying is idempotent, so changes the server already has are harmless.
+ */
+export function applyPending(
+  day: PlanDayView,
+  pending: ReadonlyArray<{ op: 'mark' | 'unmark'; verseIds: number[] }>,
+): PlanDayView {
+  return pending.reduce((d, item) => applyToDay(d, item.op, item.verseIds), day);
+}

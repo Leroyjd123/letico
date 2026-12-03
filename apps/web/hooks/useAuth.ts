@@ -5,14 +5,21 @@
  *
  * Resolution order on mount:
  *   1. Supabase session (signed-in user)  → { type: 'bearer', token }
- *   2. localStorage guest token          → { type: 'guest', guestToken }
+ *   2. stored guest token                → { type: 'guest', guestToken }
  *   3. Neither found                     → auto-provision via POST /auth/guest
  *
  * If provisioning fails (API down / offline) the caller gets
  * provisionFailed = true and can retry, instead of an endless "loading…".
  *
+ * If the session ends while the app is open (signed out here or on another
+ * device, refresh token revoked) and there is no guest to fall back to, a
+ * fresh guest is provisioned — the app never sits on "loading…".
+ *
  * Signed in but a guest token is still stored → a previous guest migration
  * failed; it is retried here (the token is only cleared once it succeeds).
+ *
+ * If the browser blocks site storage the Supabase client can't be created;
+ * the app then runs as a guest (sign-in unavailable) instead of crashing.
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -27,6 +34,11 @@ export interface AuthState {
   isProvisioning: boolean;
   provisionFailed: boolean;
   retryProvision: () => void;
+}
+
+function fromGuest(): AuthContext | null {
+  const token = getGuestToken();
+  return token ? { type: 'guest', guestToken: token } : null;
 }
 
 export function useAuth(): AuthState {
@@ -56,13 +68,8 @@ export function useAuth(): AuthState {
       }
     }
 
-    function fromGuest(): AuthContext | null {
-      const token = getGuestToken();
-      return token ? { type: 'guest', guestToken: token } : null;
-    }
-
     async function initialize() {
-      const { data: { session } } = await supabase.auth.getSession();
+      const session = supabase ? (await supabase.auth.getSession()).data.session : null;
       if (cancelled) return;
       if (session) {
         setAuth({ type: 'bearer', token: session.access_token });
@@ -76,6 +83,7 @@ export function useAuth(): AuthState {
         return;
       }
 
+      setAuth(null);
       setIsProvisioning(true);
       setProvisionFailed(false);
       try {
@@ -92,7 +100,7 @@ export function useAuth(): AuthState {
 
     void initialize();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const subscription = supabase?.auth.onAuthStateChange((event, session) => {
       if (cancelled) return;
       if (session) {
         // Only replace state when the token actually changed.
@@ -101,14 +109,22 @@ export function useAuth(): AuthState {
             ? prev
             : { type: 'bearer', token: session.access_token },
         );
-      } else {
-        setAuth(fromGuest());
+        return;
       }
-    });
+      if (event !== 'SIGNED_OUT') return; // INITIAL_SESSION etc.: initialize() handles it
+      const guest = fromGuest();
+      if (guest) {
+        setAuth(guest);
+      } else {
+        // No session and no guest: start over with a fresh guest.
+        setAuth(null);
+        setAttempt((n) => n + 1);
+      }
+    }).data.subscription;
 
     return () => {
       cancelled = true;
-      subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
   }, [attempt, queryClient]);
 

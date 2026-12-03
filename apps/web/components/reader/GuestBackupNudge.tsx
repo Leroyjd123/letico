@@ -20,14 +20,23 @@ interface GuestBackupNudgeProps {
   onSignIn: () => void;
 }
 
+/** Remembers (for this browser session) that the nudge was shown. */
+function rememberShown(): void {
+  try {
+    sessionStorage.setItem(SESSION_KEY, '1');
+  } catch {
+    // storage blocked — the nudge may show again next session; harmless
+  }
+}
+
 export function GuestBackupNudge({ onDismiss, onSignIn }: GuestBackupNudgeProps) {
   function handleDismiss() {
-    sessionStorage.setItem(SESSION_KEY, '1');
+    rememberShown();
     onDismiss();
   }
 
   function handleSignIn() {
-    sessionStorage.setItem(SESSION_KEY, '1');
+    rememberShown();
     onSignIn();
   }
 
@@ -98,6 +107,9 @@ export function GuestBackupNudge({ onDismiss, onSignIn }: GuestBackupNudgeProps)
 
 /** Returns true if the nudge should be shown this session (not already dismissed). */
 export function shouldShowNudge(): boolean {
-  if (typeof sessionStorage === 'undefined') return false;
-  return sessionStorage.getItem(SESSION_KEY) === null;
+  try {
+    return sessionStorage.getItem(SESSION_KEY) === null;
+  } catch {
+    return false; // can't remember a dismissal, so don't nag
+  }
 }

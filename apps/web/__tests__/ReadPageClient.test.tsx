@@ -13,6 +13,7 @@ const api = {
   getContinuePosition: jest.fn(),
 };
 jest.mock('../lib/api', () => ({
+  ApiError: jest.requireActual('../lib/api').ApiError,
   getMe: (...a: unknown[]) => api.getMe(...a),
   getPlanToday: (...a: unknown[]) => api.getPlanToday(...a),
   getPlanDay: (...a: unknown[]) => api.getPlanDay(...a),
@@ -20,10 +21,14 @@ jest.mock('../lib/api', () => ({
   getContinuePosition: (...a: unknown[]) => api.getContinuePosition(...a),
 }));
 
-const enqueue = jest.fn().mockResolvedValue({ id: 1, dropped: false });
-jest.mock('../lib/offlineQueue', () => ({ enqueue: (...a: unknown[]) => enqueue(...a) }));
+// Changes still waiting to sync (re-applied over every fetched day).
+let pending: Array<{ id: number; op: 'mark' | 'unmark'; verseIds: number[]; queuedAt: string; owner: string | null }> = [];
+jest.mock('../lib/offlineQueue', () => ({
+  getPendingReads: () => Promise.resolve(pending),
+  belongsTo: jest.requireActual('../lib/offlineQueue').belongsTo,
+}));
 
-const flush = jest.fn().mockResolvedValue(undefined);
+const record = jest.fn().mockResolvedValue(undefined);
 const auth = { type: 'guest' as const, guestToken: 'guest-1' };
 jest.mock('../components/providers/AuthProvider', () => ({
   useAuthContext: () => ({
@@ -33,7 +38,7 @@ jest.mock('../components/providers/AuthProvider', () => ({
     provisionFailed: false,
     retryProvision: jest.fn(),
   }),
-  useSync: () => ({ hasPermanentFailure: false, flush }),
+  useSync: () => ({ hasPermanentFailure: false, isPersistent: true, record, flush: jest.fn() }),
 }));
 
 let search = new URLSearchParams();
@@ -78,6 +83,7 @@ function renderPage() {
 beforeEach(() => {
   jest.clearAllMocks();
   search = new URLSearchParams();
+  pending = [];
   api.getMe.mockResolvedValue({ id: 'u', planId: 'plan-1', planStartDate: '2026-01-01' });
   api.getPlanToday.mockResolvedValue(crossBookDay());
   api.getPlanDay.mockResolvedValue(crossBookDay({ dayNumber: 10, isToday: false, offsetFromToday: -42 }));
@@ -102,8 +108,7 @@ describe('ReadPageClient', () => {
     await userEvent.click(tile);
     expect(await screen.findByRole('button', { name: /matthew 1, read/i })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: '100% complete' })).toBeInTheDocument();
-    await waitFor(() => expect(enqueue).toHaveBeenCalledWith('mark', [103, 104, 105]));
-    expect(flush).toHaveBeenCalled();
+    await waitFor(() => expect(record).toHaveBeenCalledWith('mark', [103, 104, 105]));
   });
 
   it('works from the keyboard (Enter on a tile)', async () => {
@@ -111,20 +116,20 @@ describe('ReadPageClient', () => {
     const tile = await screen.findByRole('button', { name: /matthew 1, unread/i });
     tile.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(enqueue).toHaveBeenCalledWith('mark', [103, 104, 105]));
+    await waitFor(() => expect(record).toHaveBeenCalledWith('mark', [103, 104, 105]));
   });
 
   it('tapping a read chapter undoes it', async () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: /deuteronomy 34, read/i }));
-    await waitFor(() => expect(enqueue).toHaveBeenCalledWith('unmark', [100, 101, 102]));
+    await waitFor(() => expect(record).toHaveBeenCalledWith('unmark', [100, 101, 102]));
     expect(await screen.findByRole('button', { name: /deuteronomy 34, unread/i })).toBeInTheDocument();
   });
 
   it('"mark day complete" marks only this day\'s unread verses', async () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: /mark day 52 complete/i }));
-    await waitFor(() => expect(enqueue).toHaveBeenCalledWith('mark', [103, 104, 105]));
+    await waitFor(() => expect(record).toHaveBeenCalledWith('mark', [103, 104, 105]));
   });
 
   it('opens jw.org at the first unfinished chapter', async () => {
@@ -161,10 +166,39 @@ describe('ReadPageClient', () => {
     expect(screen.queryByRole('button', { name: /start today/i })).not.toBeInTheDocument();
   });
 
+  it('keeps showing changes that have not synced yet after a refetch or reload', async () => {
+    pending = [
+      { id: 1, op: 'mark', verseIds: [103, 104, 105], queuedAt: '2026-01-01T00:00:00Z', owner: 'g:guest-1' },
+      { id: 2, op: 'unmark', verseIds: [100, 101, 102], queuedAt: '2026-01-01T00:00:01Z', owner: 'g:guest-1' },
+      // another account's change must not leak onto this screen
+      { id: 3, op: 'mark', verseIds: [100], queuedAt: '2026-01-01T00:00:02Z', owner: 'u:someone-else' },
+    ];
+    renderPage();
+    expect(await screen.findByRole('button', { name: /matthew 1, read/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /deuteronomy 34, unread/i })).toBeInTheDocument();
+  });
+
   it('shows a retry instead of spinning forever when the day fails to load', async () => {
     api.getPlanToday.mockRejectedValue(new Error('down'));
     renderPage();
     expect(await screen.findByText(/this reading couldn.t load/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+  });
+
+  it('explains a day outside the plan instead of offering a retry that cannot work', async () => {
+    const { ApiError } = jest.requireActual('../lib/api');
+    search = new URLSearchParams('day=999');
+    api.getPlanDay.mockRejectedValue(new ApiError('PLAN_DAY_NOT_FOUND', 404, 'no such day'));
+    renderPage();
+    expect(await screen.findByText(/day 999 isn.t part of your plan/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /back to today/i })).toHaveAttribute('href', '/read');
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
+  });
+
+  it('shows a retry when the profile fails to load for a chosen day', async () => {
+    search = new URLSearchParams('day=10');
+    api.getMe.mockRejectedValue(new Error('down'));
+    renderPage();
+    expect(await screen.findByText(/this reading couldn.t load/i)).toBeInTheDocument();
   });
 });
