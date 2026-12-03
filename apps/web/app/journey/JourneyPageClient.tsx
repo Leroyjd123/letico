@@ -7,7 +7,8 @@
  *   2. GET /api/progress/summary → ProgressSummary (completionPct, streakDays, aheadBehindDays)
  *   3. GET /api/progress/daily-counts?days=7 → DailyCount[]
  *
- * Renders: two StatCards, StatusCard, ProgressGraph.
+ * Renders: the summary panel (StatusCard: where you stand against the plan,
+ * as a sentence, with three StatCard figures under it), then the last 7 days.
  * No gamification language anywhere. R1-compliant.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -20,6 +21,32 @@ import { ProgressGraph } from '../../components/analytics/ProgressGraph';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { RetryButton } from '../../components/ui/RetryButton';
+import type { DailyCount } from '@lectio/types';
+
+const numberFormat = new Intl.NumberFormat();
+
+/** "325 verses on 5 of the last 7 days" */
+function weekSummary(days: DailyCount[]): string {
+  const total = days.reduce((sum, d) => sum + d.count, 0);
+  const active = days.filter((d) => d.count > 0).length;
+  return `${numberFormat.format(total)} ${total === 1 ? 'verse' : 'verses'} on ${active} of the last ${days.length} days`;
+}
+
+const sectionHeadingStyle: React.CSSProperties = {
+  fontFamily: 'var(--font-headline)',
+  fontSize: '1.125rem',
+  fontWeight: 700,
+  letterSpacing: '-0.01em',
+  color: 'var(--color-text-primary)',
+  margin: 0,
+};
+
+const sectionNoteStyle: React.CSSProperties = {
+  fontFamily: 'var(--font-body)',
+  fontSize: '0.875rem',
+  color: 'var(--color-text-secondary)',
+  margin: 'var(--space-1) 0 var(--space-5)',
+};
 
 export function JourneyPageClient() {
   const { auth, userKey } = useAuthContext();
@@ -56,54 +83,22 @@ export function JourneyPageClient() {
     <div className="page">
       <PageHeader title="your journey" subtitle="mapping the quiet evolution of your reading" />
 
-      {/* Loading skeleton */}
+      {/* Loading skeleton — the same two blocks the screen settles into */}
       {isLoading && (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--space-4)',
-          }}
-        >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }} aria-hidden="true">
           <style>{`@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }`}</style>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', // long numbers shrink, never overflow
-              gap: 'var(--space-3)',
-            }}
-          >
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                style={{
-                  height: 112,
-                  borderRadius: 'var(--radius-lg)',
-                  backgroundColor: 'var(--color-bg-surface)',
-                  animation: 'pulse 1.4s ease-in-out infinite',
-                  animationDelay: `${i * 80}ms`,
-                }}
-              />
-            ))}
-          </div>
-          <div
-            style={{
-              height: 60,
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: 'var(--color-bg-surface)',
-              animation: 'pulse 1.4s ease-in-out infinite',
-              animationDelay: '160ms',
-            }}
-          />
-          <div
-            style={{
-              height: 160,
-              borderRadius: 'var(--radius-lg)',
-              backgroundColor: 'var(--color-bg-surface)',
-              animation: 'pulse 1.4s ease-in-out infinite',
-              animationDelay: '240ms',
-            }}
-          />
+          {[196, 200].map((height, i) => (
+            <div
+              key={i}
+              style={{
+                height,
+                borderRadius: 'var(--radius-xl)',
+                backgroundColor: 'var(--color-bg-surface)',
+                animation: 'pulse 1.4s ease-in-out infinite',
+                animationDelay: `${i * 120}ms`,
+              }}
+            />
+          ))}
         </div>
       )}
 
@@ -115,69 +110,24 @@ export function JourneyPageClient() {
         />
       )}
 
-      {/* Analytics content */}
+      {/* Journey content */}
       {!isLoading && summary && (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 'var(--space-5)',
-          }}
-        >
-          {/* Stat cards grid: completion %, days of reading, verses read */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', // long numbers shrink, never overflow
-              gap: 'var(--space-3)',
-            }}
-          >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
+          <StatusCard aheadBehindDays={summary.aheadBehindDays} completionPct={summary.completionPct}>
             <StatCard label="of your plan" value={`${Math.round(summary.completionPct)}%`} />
-            <StatCard label="days in a row" value={summary.streakDays} />
+            <StatCard label={summary.streakDays === 1 ? 'day in a row' : 'days in a row'} value={summary.streakDays} />
             <StatCard label="verses read" value={summary.totalVersesRead} />
-          </div>
+          </StatusCard>
 
-          {/* Ahead / behind sentence — omitted when no plan */}
-          <StatusCard aheadBehindDays={summary.aheadBehindDays} />
-
-          {/* 7-day activity graph — only shown when there is recent activity */}
-          {!dailyLoading && hasRecentActivity && (
-            <div
-              style={{
-                backgroundColor: 'var(--color-stat-card-bg)',
-                borderRadius: 'var(--radius-lg)',
-                padding: 'var(--space-5)',
-              }}
-            >
-              <div style={{ marginBottom: 'var(--space-3)' }}>
-                <p
-                  style={{
-                    fontFamily: 'var(--font-headline)',
-                    fontSize: '0.6875rem',
-                    letterSpacing: '0.18em',
-                    color: 'var(--color-text-muted)',
-                    textTransform: 'uppercase',
-                    margin: 0,
-                    fontWeight: 500,
-                  }}
-                >
-                  last 7 days
-                </p>
-                <p
-                  style={{
-                    fontFamily: 'var(--font-body)',
-                    fontSize: '0.75rem',
-                    color: 'var(--color-text-muted)',
-                    textTransform: 'lowercase',
-                    marginTop: 'var(--space-1)',
-                    opacity: 0.7,
-                  }}
-                >
-                  a quiet record of your recent reading
-                </p>
-              </div>
+          {/* Last 7 days — only shown when there is recent activity */}
+          {!dailyLoading && dailyCounts && hasRecentActivity && (
+            <section aria-labelledby="journey-week">
+              <h2 id="journey-week" style={sectionHeadingStyle}>
+                last 7 days
+              </h2>
+              <p style={sectionNoteStyle}>{weekSummary(dailyCounts)}</p>
               <ProgressGraph data={dailyCounts} />
-            </div>
+            </section>
           )}
 
           {/* Empty state — no reads recorded yet */}
