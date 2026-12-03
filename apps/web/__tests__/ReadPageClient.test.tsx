@@ -27,6 +27,8 @@ jest.mock('../lib/offlineQueue', () => ({
 }));
 
 const record = jest.fn().mockResolvedValue(undefined);
+const flush = jest.fn().mockResolvedValue(undefined);
+let syncFailing = false;
 const auth = { type: 'guest' as const, guestToken: 'guest-1' };
 jest.mock('../components/providers/AuthProvider', () => ({
   useAuthContext: () => ({
@@ -36,7 +38,7 @@ jest.mock('../components/providers/AuthProvider', () => ({
     provisionFailed: false,
     retryProvision: jest.fn(),
   }),
-  useSync: () => ({ hasPermanentFailure: false, isPersistent: true, record, flush: jest.fn() }),
+  useSync: () => ({ hasPermanentFailure: syncFailing, isPersistent: true, record, flush }),
 }));
 
 let search = new URLSearchParams();
@@ -83,6 +85,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   search = new URLSearchParams();
   pending = [];
+  syncFailing = false;
   api.getMe.mockResolvedValue({ id: 'u', planId: 'plan-1', planStartDate: '2026-01-01' });
   api.getPlanToday.mockResolvedValue(crossBookDay());
   api.getPlanDay.mockResolvedValue(crossBookDay({ dayNumber: 10, isToday: false, offsetFromToday: -42 }));
@@ -165,6 +168,15 @@ describe('ReadPageClient', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'mark 2 verses read' }));
     await waitFor(() => expect(record).toHaveBeenCalledWith('mark', [103, 104]));
     expect(await screen.findByRole('button', { name: /matthew 1, 2 of 3 verses read/i })).toBeInTheDocument();
+  });
+
+  it('says how much reading is waiting to sync and can retry now', async () => {
+    syncFailing = true;
+    pending = [{ id: 1, op: 'mark', verseIds: [103, 104], queuedAt: '2026-01-01T00:00:00Z', owner: 'g:guest-1' }];
+    renderPage();
+    expect(await screen.findByText('2 verses waiting to sync')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'retry now' }));
+    expect(flush).toHaveBeenCalled();
   });
 
   it('honours ?day=N from the plan list', async () => {

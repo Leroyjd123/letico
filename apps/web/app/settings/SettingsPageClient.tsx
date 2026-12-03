@@ -2,21 +2,20 @@
 /**
  * SettingsPageClient.tsx
  *
- * Full settings page implementation (Phase 7).
- *
  * Sections:
- *   account    — sign in/out, guest indicator
- *   reading    — plan selector (from /plan/list), plan start date
- *   appearance — theme switcher (light / dark / sepia)
- *   data       — reset progress (double-confirm), export data (JSON download)
+ *   account    — who is signed in (their email), sign in / sign out
+ *   reading    — the plan (a picker only when there's more than one), start date
+ *   appearance — theme (light / dark / sepia)
+ *   your data  — download every read, start over (says what it clears; asks first)
  *
  * Design rules:
  *   - CSS tokens only, no hardcoded hex
  *   - All visible text lowercase
  *   - No gamification language
- *   - Only one permitted solid border: 2px solid var(--color-primary) for active plan
+ *   - Actions use the shared Button, so they look like actions, not disabled text
  */
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '../../components/providers/AuthProvider';
 import { getBrowserSupabaseClient } from '../../lib/supabase';
@@ -29,30 +28,33 @@ import {
 } from '../../lib/api';
 import { useTheme } from '../../hooks/useTheme';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { Button } from '../../components/ui/Button';
 import { isPlausibleStartDate } from '../../lib/dates';
 import { queryKeys } from '../../lib/queryKeys';
 import { clearGuestToken } from '../../lib/authStorage';
 import { logger } from '../../lib/logger';
 import type { Theme } from '../../hooks/useTheme';
 
+// ── Shared styles ─────────────────────────────────────────────────────────────
 
-// ── Shared style tokens ───────────────────────────────────────────────────────
+const sectionStyle: React.CSSProperties = {
+  marginTop: 'var(--space-8)',
+};
 
 const sectionHeadingStyle: React.CSSProperties = {
   fontFamily: 'var(--font-headline)',
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  color: 'var(--color-text-muted)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.08em',
-  padding: '0 0 var(--space-2)',
-  margin: 0,
+  fontSize: '1.125rem',
+  fontWeight: 700,
+  letterSpacing: '-0.01em',
+  color: 'var(--color-text-primary)',
+  margin: '0 0 var(--space-1)',
 };
 
 const rowStyle: React.CSSProperties = {
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
+  gap: 'var(--space-4)',
   minHeight: '3.5rem',
   padding: 'var(--space-3) 0',
   borderBottom: '1px solid var(--color-outline)',
@@ -61,25 +63,60 @@ const rowStyle: React.CSSProperties = {
 const labelStyle: React.CSSProperties = {
   fontFamily: 'var(--font-body)',
   fontSize: '0.9375rem',
+  fontWeight: 500,
   color: 'var(--color-text-primary)',
+  margin: 0,
 };
 
-const mutedStyle: React.CSSProperties = {
+const descriptionStyle: React.CSSProperties = {
   fontFamily: 'var(--font-body)',
-  fontSize: '0.875rem',
-  color: 'var(--color-text-muted)',
+  fontSize: '0.8125rem',
+  lineHeight: 1.4,
+  color: 'var(--color-text-secondary)',
+  margin: '0.125rem 0 0',
 };
 
-const actionBtnStyle: React.CSSProperties = {
-  fontFamily: 'var(--font-headline)',
-  fontSize: '0.9375rem',
-  color: 'var(--color-text-muted)',
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  padding: 0,
-  textTransform: 'lowercase',
+const noteStyle: React.CSSProperties = {
+  fontFamily: 'var(--font-body)',
+  fontSize: '0.8125rem',
+  color: 'var(--color-text-secondary)',
+  margin: 0,
+  padding: 'var(--space-2) 0',
 };
+
+/** A label (with an optional line under it) on the left, an action on the right. */
+function Row({
+  label,
+  description,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  description?: string | undefined;
+  htmlFor?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div style={rowStyle}>
+      <div style={{ minWidth: 0 }}>
+        {htmlFor ? (
+          <label htmlFor={htmlFor} style={{ ...labelStyle, display: 'block' }}>
+            {label}
+          </label>
+        ) : (
+          <p style={labelStyle}>{label}</p>
+        )}
+        {description && <p style={descriptionStyle}>{description}</p>}
+      </div>
+      {children && <div style={{ flexShrink: 0 }}>{children}</div>}
+    </div>
+  );
+}
+
+const numberFormat = new Intl.NumberFormat();
+
+/** Text buttons carry side padding for their tap area; this lines their words up with the row's edge. */
+const flushRight: React.CSSProperties = { marginRight: 'calc(-1 * var(--space-4))' };
 
 const DATE_SAVE_DELAY_MS = 700;
 
@@ -89,6 +126,25 @@ export function SettingsPageClient() {
   const { auth, userKey, isProvisioning } = useAuthContext();
   const { theme, setTheme } = useTheme();
   const queryClient = useQueryClient();
+
+  // ── Signed-in email (from the session; the API doesn't return it) ────────
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    if (auth?.type !== 'bearer') {
+      setEmail(null);
+      return;
+    }
+    let live = true;
+    void getBrowserSupabaseClient()
+      ?.auth.getSession()
+      .then(({ data }) => {
+        if (live) setEmail(data.session?.user.email ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [auth]);
 
   // ── Sign out ──────────────────────────────────────────────────────────────
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -170,8 +226,12 @@ export function SettingsPageClient() {
     mutationFn: () => resetProgress(auth!),
     onSuccess: (result) => {
       setResetConfirm(false);
-      setResetFlash(`${result.archivedCount} verses archived`);
-      setTimeout(() => setResetFlash(null), 3000);
+      setResetFlash(
+        result.archivedCount === 0
+          ? 'there was nothing to clear'
+          : `cleared ${numberFormat.format(result.archivedCount)} ${result.archivedCount === 1 ? 'verse' : 'verses'}`,
+      );
+      setTimeout(() => setResetFlash(null), 4000);
       void queryClient.invalidateQueries({ queryKey: ['progress'] });
       void queryClient.invalidateQueries({ queryKey: ['plan'] });
     },
@@ -182,13 +242,11 @@ export function SettingsPageClient() {
     },
   });
 
-  function handleResetClick() {
-    if (!resetConfirm) {
-      setResetConfirm(true);
-      return;
-    }
-    resetMutation.mutate();
-  }
+  // Asking first moves focus to "keep my reading", the safe choice.
+  const resetConfirmRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (resetConfirm) resetConfirmRef.current?.querySelector('button')?.focus();
+  }, [resetConfirm]);
 
   // ── Export data ───────────────────────────────────────────────────────────
   const [isExporting, setIsExporting] = useState(false);
@@ -220,97 +278,63 @@ export function SettingsPageClient() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   const themes: Theme[] = ['light', 'dark', 'sepia'];
+  const currentPlan = plans.find((p) => p.id === me?.planId) ?? (plans.length === 1 ? plans[0] : undefined);
 
   return (
     <div className="page">
       <PageHeader title="settings" />
 
       {/* ── Account ────────────────────────────────────────────────────────── */}
-      <section>
-        <p style={sectionHeadingStyle}>account</p>
+      <section aria-labelledby="settings-account">
+        <h2 id="settings-account" style={sectionHeadingStyle}>account</h2>
 
-        {isProvisioning && (
-          <div style={rowStyle}>
-            <span style={mutedStyle}>loading…</span>
-          </div>
-        )}
+        {isProvisioning && <Row label="loading…" />}
 
         {!isProvisioning && auth?.type === 'bearer' && (
           <>
-            <div style={rowStyle}>
-              <span style={labelStyle}>signed in</span>
-            </div>
-            <div style={rowStyle}>
-              <button
+            <Row label={email ? `signed in as ${email}` : 'signed in'} description="your reading is kept with your account">
+              <Button
+                variant="text"
+                size="sm"
                 onClick={() => { void handleSignOut(); }}
                 disabled={isSigningOut}
-                style={{
-                  ...actionBtnStyle,
-                  cursor: isSigningOut ? 'wait' : 'pointer',
-                }}
+                style={flushRight}
               >
                 {isSigningOut ? 'signing out…' : 'sign out'}
-              </button>
-            </div>
+              </Button>
+            </Row>
             {signOutError && (
-              <div style={rowStyle} role="status">
-                <span style={{ ...mutedStyle, fontSize: '0.8125rem' }}>
-                  couldn&apos;t sign out — check your connection and try again
-                </span>
-              </div>
+              <p role="status" style={noteStyle}>
+                couldn&apos;t sign out — check your connection and try again
+              </p>
             )}
           </>
         )}
 
         {!isProvisioning && auth?.type === 'guest' && (
-          <div style={rowStyle}>
-            <span style={labelStyle}>reading as guest</span>
-            <a
-              href="/login"
-              style={{
-                fontFamily: 'var(--font-headline)',
-                fontSize: '0.9375rem',
-                color: 'var(--color-primary)',
-                textDecoration: 'none',
-                textTransform: 'lowercase',
-              }}
-            >
-              sign in →
-            </a>
-          </div>
+          <Row label="reading as a guest" description="sign in to keep your reading on any device">
+            <Link href="/login" className="lectio-btn lectio-btn--ghost" style={linkButtonStyle}>
+              sign in
+            </Link>
+          </Row>
         )}
       </section>
 
       {/* ── Reading ─────────────────────────────────────────────────────────── */}
-      <section style={{ marginTop: 'var(--space-6)' }}>
-        <p style={sectionHeadingStyle}>reading</p>
+      <section aria-labelledby="settings-reading" style={sectionStyle}>
+        <h2 id="settings-reading" style={sectionHeadingStyle}>reading</h2>
 
-        {/* Plan selector */}
-        <div
-          style={{
-            padding: 'var(--space-3) 0',
-            borderBottom: '1px solid var(--color-outline)',
-          }}
-        >
-          <p
-            style={{
-              ...labelStyle,
-              marginTop: 0,
-              marginBottom: 'var(--space-3)',
-            }}
-          >
-            reading plan
-          </p>
-
-          {plansLoading && (
-            <span style={mutedStyle}>loading plans…</span>
-          )}
-
-          {!plansLoading && plans.length === 0 && (
-            <span style={mutedStyle}>no plans available</span>
-          )}
-
-          {!plansLoading && plans.length > 0 && (
+        {/* The plan: a picker only when there is a choice to make */}
+        {plansLoading && <Row label="plan" description="loading…" />}
+        {!plansLoading && plans.length <= 1 && (
+          <Row
+            label="plan"
+            description={currentPlan ? `${currentPlan.name} · ${currentPlan.totalDays} days` : 'no plan yet'}
+          />
+        )}
+        {!plansLoading && plans.length > 1 && (
+          <div style={{ padding: 'var(--space-3) 0', borderBottom: '1px solid var(--color-outline)' }}>
+            <p style={{ ...labelStyle, marginBottom: 'var(--space-3)' }}>plan</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
               {plans.map((plan) => {
                 const isActive = me?.planId === plan.id;
@@ -325,18 +349,13 @@ export function SettingsPageClient() {
                     style={{
                       fontFamily: 'var(--font-body)',
                       fontSize: '0.9375rem',
-                      color: isActive
-                        ? 'var(--color-primary)'
-                        : 'var(--color-text-primary)',
-                      background: 'none',
-                      border: isActive
-                        ? '2px solid var(--color-primary)'
-                        : '1px solid var(--color-outline)',
-                      borderRadius: 'var(--radius-md)',
+                      color: isActive ? 'var(--color-primary)' : 'var(--color-text-primary)',
+                      background: isActive ? 'var(--color-primary-fixed)' : 'none',
+                      border: isActive ? '2px solid var(--color-primary)' : '1px solid var(--color-outline)',
+                      borderRadius: 'var(--radius-lg)',
                       cursor: isActive ? 'default' : 'pointer',
                       padding: 'var(--space-3) var(--space-4)',
                       textAlign: 'left',
-                      textTransform: 'lowercase',
                       fontWeight: isActive ? 600 : 400,
                       opacity: updateUserMutation.isPending && !isActive ? 0.6 : 1,
                     }}
@@ -347,7 +366,7 @@ export function SettingsPageClient() {
                       style={{
                         display: 'block',
                         fontSize: '0.8125rem',
-                        color: 'var(--color-text-muted)',
+                        color: 'var(--color-text-secondary)',
                         fontWeight: 400,
                         marginTop: 'var(--space-1)',
                       }}
@@ -358,17 +377,11 @@ export function SettingsPageClient() {
                 );
               })}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Plan start date */}
-        <div style={rowStyle}>
-          <label
-            htmlFor="plan-start-date"
-            style={labelStyle}
-          >
-            start date
-          </label>
+        <Row label="start date" description="the date of day 1 — it sets which day is today" htmlFor="plan-start-date">
           <input
             id="plan-start-date"
             type="date"
@@ -387,35 +400,29 @@ export function SettingsPageClient() {
             }}
             style={{
               fontFamily: 'var(--font-body)',
-              fontSize: '0.875rem',
+              fontSize: '0.9375rem',
               color: 'var(--color-text-primary)',
-              background: 'var(--color-bg-surface)',
+              background: 'var(--color-bg-elevated)',
               border: '1px solid var(--color-outline)',
               borderRadius: 'var(--radius-md)',
               padding: 'var(--space-2) var(--space-3)',
+              minHeight: '2.75rem',
               cursor: auth ? 'pointer' : 'not-allowed',
               opacity: auth ? 1 : 0.5,
             }}
           />
-        </div>
+        </Row>
+        {updateUserMutation.isError && (
+          <p role="status" style={noteStyle}>
+            that change didn&apos;t save — try again
+          </p>
+        )}
       </section>
 
-      {updateUserMutation.isError && (
-        <p role="status" style={{ ...mutedStyle, fontSize: '0.8125rem', padding: 'var(--space-2) 0 0' }}>
-          that change didn&apos;t save — try again
-        </p>
-      )}
-
       {/* ── Appearance ──────────────────────────────────────────────────────── */}
-      <section style={{ marginTop: 'var(--space-6)' }}>
-        <p style={sectionHeadingStyle}>appearance</p>
-        <div
-          style={{
-            ...rowStyle,
-            justifyContent: 'flex-start',
-            gap: 'var(--space-4)',
-          }}
-        >
+      <section aria-labelledby="settings-appearance" style={sectionStyle}>
+        <h2 id="settings-appearance" style={sectionHeadingStyle}>appearance</h2>
+        <div style={{ ...rowStyle, justifyContent: 'flex-start', gap: 'var(--space-2)' }} role="group" aria-label="theme">
           {themes.map((t) => (
             <button
               key={t}
@@ -423,16 +430,14 @@ export function SettingsPageClient() {
               style={{
                 fontFamily: 'var(--font-headline)',
                 fontSize: '0.9375rem',
-                color:
-                  theme === t
-                    ? 'var(--color-primary)'
-                    : 'var(--color-text-muted)',
-                fontWeight: theme === t ? 600 : 400,
-                background: 'none',
+                fontWeight: 600,
+                color: theme === t ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                background: theme === t ? 'var(--color-primary-fixed)' : 'transparent',
                 border: 'none',
+                borderRadius: 'var(--radius-full)',
                 cursor: 'pointer',
-                padding: 'var(--space-2) 0',
-                textTransform: 'lowercase',
+                padding: 'var(--space-2) var(--space-4)',
+                minHeight: '2.75rem',
               }}
               aria-pressed={theme === t}
             >
@@ -442,72 +447,86 @@ export function SettingsPageClient() {
         </div>
       </section>
 
-      {/* ── Data ────────────────────────────────────────────────────────────── */}
+      {/* ── Your data ───────────────────────────────────────────────────────── */}
       {auth && (
-        <section style={{ marginTop: 'var(--space-6)' }}>
-          <p style={sectionHeadingStyle}>data</p>
+        <section aria-labelledby="settings-data" style={sectionStyle}>
+          <h2 id="settings-data" style={sectionHeadingStyle}>your data</h2>
 
-          {/* Reset progress */}
-          <div style={rowStyle}>
-            <span style={labelStyle}>reset progress</span>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 'var(--space-1)' }}>
-              {resetFlash ? (
-                <span style={{ ...mutedStyle, fontSize: '0.8125rem' }}>{resetFlash}</span>
-              ) : (
-                <>
-                  {resetConfirm && (
-                    <span style={{ ...mutedStyle, fontSize: '0.8125rem' }}>
-                      tap again to confirm reset
-                    </span>
-                  )}
-                  <button
-                    onClick={handleResetClick}
-                    disabled={resetMutation.isPending}
-                    style={{
-                      ...actionBtnStyle,
-                      color: resetConfirm
-                        ? 'var(--color-error)'
-                        : 'var(--color-text-muted)',
-                      cursor: resetMutation.isPending ? 'wait' : 'pointer',
-                      opacity: resetMutation.isPending ? 0.6 : 1,
-                    }}
-                  >
-                    {resetMutation.isPending
-                      ? 'resetting…'
-                      : resetConfirm
-                      ? 'confirm reset'
-                      : 'reset'}
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
+          <Row label="download your reading" description="a file of every verse you've marked read, and when">
+            <Button variant="text" size="sm" onClick={() => { void handleExport(); }} disabled={isExporting} style={flushRight}>
+              {isExporting ? 'preparing…' : 'download'}
+            </Button>
+          </Row>
+          {exportError && (
+            <p role="status" style={noteStyle}>
+              the download didn&apos;t work — check your connection and try again
+            </p>
+          )}
 
-          {/* Export data */}
-          <div style={rowStyle}>
-            <span style={labelStyle}>export data</span>
-            <button
-              onClick={() => { void handleExport(); }}
-              disabled={isExporting}
+          <Row
+            label="start over"
+            description="clears every verse you've marked read, on every device. your plan and start date stay as they are."
+          >
+            {!resetConfirm && (
+              <Button
+                variant="text"
+                size="sm"
+                onClick={() => setResetConfirm(true)}
+                style={{ ...flushRight, color: 'var(--color-error)' }}
+              >
+                clear reading
+              </Button>
+            )}
+          </Row>
+          {resetConfirm && (
+            <div
+              ref={resetConfirmRef}
+              role="group"
+              aria-labelledby="reset-question"
               style={{
-                ...actionBtnStyle,
-                cursor: isExporting ? 'wait' : 'pointer',
-                opacity: isExporting ? 0.6 : 1,
+                marginTop: 'var(--space-3)',
+                padding: 'var(--space-4)',
+                borderRadius: 'var(--radius-lg)',
+                border: '1.5px solid var(--color-error)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 'var(--space-3)',
               }}
             >
-              {isExporting ? 'exporting…' : 'export json'}
-            </button>
-          </div>
-          {exportError && (
-            <div style={rowStyle} role="status">
-              <span style={{ ...mutedStyle, fontSize: '0.8125rem' }}>
-                export didn&apos;t work — check your connection and try again
-              </span>
+              <p id="reset-question" style={{ ...labelStyle, fontWeight: 600 }}>
+                clear all your reading? this can&apos;t be undone.
+              </p>
+              <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+                <Button variant="ghost" size="sm" onClick={() => setResetConfirm(false)} disabled={resetMutation.isPending}>
+                  keep my reading
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => resetMutation.mutate()}
+                  disabled={resetMutation.isPending}
+                  style={{ color: 'var(--color-error)', borderColor: 'var(--color-error)' }}
+                >
+                  {resetMutation.isPending ? 'clearing…' : 'clear my reading'}
+                </Button>
+              </div>
             </div>
+          )}
+          {resetFlash && (
+            <p role="status" style={noteStyle}>
+              {resetFlash}
+            </p>
           )}
         </section>
       )}
-
     </div>
   );
 }
+
+const linkButtonStyle: React.CSSProperties = {
+  color: 'var(--color-primary)',
+  border: '1.5px solid var(--color-primary)',
+  borderRadius: 'var(--radius-full)',
+  padding: '0.5rem 1rem',
+  fontSize: '0.875rem',
+};

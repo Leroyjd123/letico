@@ -121,8 +121,29 @@ function jwReadLink(day: PlanDayView): { href: string; text: string; label: stri
 
 export function ReadPageClient() {
   const { auth, userKey, isProvisioning, provisionFailed, retryProvision } = useAuthContext();
-  const { hasPermanentFailure, isPersistent } = useSync();
+  const { hasPermanentFailure, isPersistent, flush } = useSync();
   const queryClient = useQueryClient();
+
+  // ── Reading that hasn't synced: how much, and "retry now" ─────────────────
+  const { data: waitingVerses = 0, refetch: refetchWaiting } = useQuery({
+    queryKey: ['sync-waiting', userKey],
+    queryFn: async () =>
+      (await getPendingReads())
+        .filter((item) => belongsTo(item.owner, userKey))
+        .reduce((n, item) => n + item.verseIds.length, 0),
+    enabled: hasPermanentFailure && auth !== null,
+    refetchInterval: 15_000,
+  });
+  const [isRetryingSync, setIsRetryingSync] = useState(false);
+  async function retrySync() {
+    setIsRetryingSync(true);
+    try {
+      await flush();
+    } finally {
+      setIsRetryingSync(false);
+      void refetchWaiting();
+    }
+  }
   const searchParams = useSearchParams();
   const router = useRouter();
   const requestedDay = parseDay(searchParams?.get('day') ?? null);
@@ -356,24 +377,6 @@ export function ReadPageClient() {
 
   return (
     <>
-      {hasPermanentFailure && (
-        <div
-          role="status"
-          style={{
-            padding: 'var(--space-3) var(--space-6)',
-            backgroundColor: 'var(--color-bg-surface)',
-            fontFamily: 'var(--font-body)',
-            fontSize: '0.8125rem',
-            color: 'var(--color-text-muted)',
-            textAlign: 'center',
-          }}
-        >
-          {isPersistent
-            ? 'some reading hasn\u2019t synced yet — it\u2019s saved on this device and will retry automatically'
-            : 'some reading hasn\u2019t synced yet — keep lectio open and it will retry automatically'}
-        </div>
-      )}
-
       <div
         className="page"
         style={{
@@ -383,6 +386,35 @@ export function ReadPageClient() {
           gap: 'var(--space-6)',
         }}
       >
+        {hasPermanentFailure && (
+          <div
+            role="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 'var(--space-3)',
+              padding: 'var(--space-3) var(--space-4)',
+              borderRadius: 'var(--radius-lg)',
+              backgroundColor: 'var(--color-tertiary-fixed)',
+            }}
+          >
+            <p style={{ margin: 0, fontFamily: 'var(--font-body)', fontSize: '0.875rem', color: 'var(--color-text-primary)' }}>
+              {waitingVerses > 0
+                ? `${waitingVerses} ${waitingVerses === 1 ? 'verse' : 'verses'} waiting to sync`
+                : 'some reading is waiting to sync'}
+              <span style={{ display: 'block', color: 'var(--color-text-secondary)', fontSize: '0.8125rem' }}>
+                {isPersistent
+                  ? 'saved on this device \u2014 lectio keeps trying'
+                  : 'keep lectio open \u2014 it keeps trying'}
+              </span>
+            </p>
+            <Button variant="ghost" size="sm" onClick={() => { void retrySync(); }} disabled={isRetryingSync}>
+              {isRetryingSync ? 'trying\u2026' : 'retry now'}
+            </Button>
+          </div>
+        )}
+
         {me?.planStartDate === null && (
           <div style={softCard}>
             <p style={{ ...mutedText, color: 'var(--color-text-secondary)', margin: 0 }}>
