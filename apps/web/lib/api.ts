@@ -14,7 +14,6 @@ import type {
   PlanDaySummary,
   VerseReadResult,
   VerseUnreadResult,
-  ContinuePosition,
   ProgressSummary,
   GuestUser,
   OtpSendResult,
@@ -194,11 +193,6 @@ export async function unmarkVersesRead(
     body: JSON.stringify({ verseIds }),
     auth,
   });
-  return res.data;
-}
-
-export async function getContinuePosition(auth: AuthContext): Promise<ContinuePosition | null> {
-  const res = await request<{ data: ContinuePosition | null }>('/progress/continue', { auth });
   return res.data;
 }
 

@@ -1,9 +1,10 @@
 /**
  * ChapterGrid.tsx
  *
- * Tiles for exactly the chapters in the day's reading. When a day crosses a
- * book boundary (e.g. "deuteronomy 34 · matthew 1") each book gets its own
- * small heading so the second book is visible and markable.
+ * Tiles for exactly the chapters in the day's reading, grouped under each
+ * book's name (an h3 under the screen's "chapters" h2). Groups flow side by
+ * side, so a day that crosses a book boundary ("deuteronomy 33–34, joshua 1")
+ * stays on one row instead of leaving each book a mostly empty row.
  */
 import type { CSSProperties } from 'react';
 import { ChapterTile, type ReadState } from './ChapterTile';
@@ -22,18 +23,19 @@ interface ChapterGridProps {
   onLongPress: (item: ChapterGridItem) => void;
 }
 
-const gridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(4, 1fr)',
+const TILE_SIZE = '4.5rem';
+
+const groupTilesStyle: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
   gap: 'var(--space-2)',
 };
 
 const bookHeadingStyle: CSSProperties = {
   fontFamily: 'var(--font-headline)',
-  fontSize: '0.75rem',
-  color: 'var(--color-text-muted)',
-  textTransform: 'lowercase',
-  letterSpacing: '0.04em',
+  fontSize: '0.875rem',
+  fontWeight: 600,
+  color: 'var(--color-text-secondary)',
   margin: '0 0 var(--space-2)',
 };
 
@@ -44,23 +46,23 @@ export function ChapterGrid({ chapters, onTap, onLongPress }: ChapterGridProps) 
     if (last && last.book === c.book) last.items.push(c);
     else groups.push({ book: c.book, bookName: c.bookName, items: [c] });
   }
-  const multiBook = groups.length > 1;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 'var(--space-6)', rowGap: 'var(--space-5)' }}>
       {groups.map((g) => (
-        <div key={g.book} role="group" aria-label={`${g.bookName.toLowerCase()} chapters in this reading`}>
-          {multiBook && <p style={bookHeadingStyle}>{g.bookName.toLowerCase()}</p>}
-          <div style={gridStyle}>
+        <div key={g.book} role="group" aria-label={`${g.bookName.toLowerCase()} chapters in this reading`} style={{ maxWidth: '100%' }}>
+          <h3 style={bookHeadingStyle}>{g.bookName.toLowerCase()}</h3>
+          <div style={groupTilesStyle}>
             {g.items.map((item) => (
-              <ChapterTile
-                key={item.chapterId}
-                chapterNumber={item.chapterNumber}
-                label={`${item.bookName.toLowerCase()} ${item.chapterNumber}`}
-                readState={item.readState}
-                onTap={() => onTap(item)}
-                onLongPress={() => onLongPress(item)}
-              />
+              <div key={item.chapterId} style={{ width: TILE_SIZE }}>
+                <ChapterTile
+                  chapterNumber={item.chapterNumber}
+                  label={`${item.bookName.toLowerCase()} ${item.chapterNumber}`}
+                  readState={item.readState}
+                  onTap={() => onTap(item)}
+                  onLongPress={() => onLongPress(item)}
+                />
+              </div>
             ))}
           </div>
         </div>

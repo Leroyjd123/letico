@@ -10,7 +10,6 @@ const api = {
   getPlanToday: jest.fn(),
   getPlanDay: jest.fn(),
   updateUser: jest.fn(),
-  getContinuePosition: jest.fn(),
 };
 jest.mock('../lib/api', () => ({
   ApiError: jest.requireActual('../lib/api').ApiError,
@@ -18,7 +17,6 @@ jest.mock('../lib/api', () => ({
   getPlanToday: (...a: unknown[]) => api.getPlanToday(...a),
   getPlanDay: (...a: unknown[]) => api.getPlanDay(...a),
   updateUser: (...a: unknown[]) => api.updateUser(...a),
-  getContinuePosition: (...a: unknown[]) => api.getContinuePosition(...a),
 }));
 
 // Changes still waiting to sync (re-applied over every fetched day).
@@ -88,9 +86,6 @@ beforeEach(() => {
   api.getMe.mockResolvedValue({ id: 'u', planId: 'plan-1', planStartDate: '2026-01-01' });
   api.getPlanToday.mockResolvedValue(crossBookDay());
   api.getPlanDay.mockResolvedValue(crossBookDay({ dayNumber: 10, isToday: false, offsetFromToday: -42 }));
-  api.getContinuePosition.mockResolvedValue({
-    bookUsfm: 'MAT', bookName: 'Matthew', chapterNumber: 1, verseNumber: 1, verseId: 103,
-  });
 });
 
 describe('ReadPageClient', () => {
@@ -135,8 +130,29 @@ describe('ReadPageClient', () => {
 
   it('opens jw.org at the first unfinished chapter', async () => {
     renderPage();
-    const link = await screen.findByRole('link', { name: /open matthew 1 in jw.org/i });
-    expect(link).toHaveAttribute('href', expect.stringContaining('bible=40001'));
+    const link = await screen.findByRole('link', { name: /read matthew 1 on jw.org/i });
+    expect(link).toHaveAttribute('href', expect.stringContaining('bible=40001&'));
+  });
+
+  it('opens jw.org at the first unread verse of a started chapter', async () => {
+    pending = [{ id: 1, op: 'mark', verseIds: [103], queuedAt: '2026-01-01T00:00:00Z', owner: null }];
+    renderPage();
+    const link = await screen.findByRole('link', { name: /continue at matthew 1:2 on jw.org/i });
+    expect(link).toHaveAttribute('href', expect.stringContaining('bible=40001002'));
+  });
+
+  it('has one jw.org action and no floating continue pill', async () => {
+    renderPage();
+    await screen.findByRole('link', { name: /on jw.org/i });
+    expect(screen.getAllByRole('link', { name: /jw.org/i })).toHaveLength(1);
+  });
+
+  it('makes the passage the page heading, with chapters and books under it', async () => {
+    renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'deuteronomy 34 – matthew 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'chapters' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'matthew' })).toBeInTheDocument();
+    expect(screen.queryByText(/sanctuary/i)).not.toBeInTheDocument();
   });
 
   it('honours ?day=N from the plan list', async () => {

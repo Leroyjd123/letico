@@ -1,4 +1,4 @@
-import { isPlausibleStartDate } from '../app/settings/SettingsPageClient';
+import { isPlausibleStartDate } from '../lib/dates';
 
 jest.mock('../lib/supabase', () => ({}));
 

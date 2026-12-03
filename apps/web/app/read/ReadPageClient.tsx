@@ -11,7 +11,6 @@
  *   3. GET /plan/today | /plan/:planId/day/:N
  *                                  → the day's exact chapters (across books),
  *                                    their verse ids and which are read
- *   4. useContinueReading          → first unread verse in the whole plan
  *
  * Every chapter tile, the progress bar and "mark day complete" are derived
  * from that one plan-day response, which useVerseRead updates optimistically.
@@ -30,12 +29,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PlanDayChapter, PlanDayView, MeResult } from '@lectio/types';
 import { ApiError, getPlanToday, getPlanDay, getMe, updateUser } from '../../lib/api';
 import { queryKeys } from '../../lib/queryKeys';
-import { localDateString } from '../../lib/dates';
+import { isPlausibleStartDate, localDateString } from '../../lib/dates';
 import {
   chapterReadState,
   dayCompletionPct,
   dayUnreadVerseIds,
-  firstUnfinishedChapter,
+  resumePoint,
   unreadVerseIds,
   applyPending,
 } from '../../lib/planDay';
@@ -43,16 +42,14 @@ import { belongsTo, getPendingReads } from '../../lib/offlineQueue';
 import { logger } from '../../lib/logger';
 import { useAuthContext, useSync } from '../../components/providers/AuthProvider';
 import { useVerseRead } from '../../hooks/useVerseRead';
-import { useContinueReading } from '../../hooks/useContinueReading';
 import { TodayCard } from '../../components/reader/TodayCard';
 import { ChapterGrid, type ChapterGridItem } from '../../components/reader/ChapterGrid';
 import { VerseSelectorModal } from '../../components/modals/VerseSelectorModal';
-import { OpenInJWButton } from '../../components/reader/OpenInJWButton';
-import { ContinuePill } from '../../components/reader/ContinuePill';
 import { GuestBackupNudge, shouldShowNudge } from '../../components/reader/GuestBackupNudge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { RetryButton } from '../../components/ui/RetryButton';
+import { buildJwLink, buildJwVerseLink } from '../../lib/jwLink';
 
 const NUDGE_CHAPTER_THRESHOLD = 10;
 
@@ -79,13 +76,47 @@ const actionLinkStyle: React.CSSProperties = {
 };
 
 const softCard: React.CSSProperties = {
-  padding: 'var(--space-4) var(--space-5)',
-  backgroundColor: 'var(--color-bg-surface)',
+  padding: 'var(--space-4)',
+  border: '1px solid var(--color-outline)',
   borderRadius: 'var(--radius-lg)',
   display: 'flex',
   flexDirection: 'column',
   gap: 'var(--space-3)',
 };
+
+const dateInputStyle: React.CSSProperties = {
+  fontFamily: 'var(--font-body)',
+  fontSize: '0.875rem',
+  color: 'var(--color-text-primary)',
+  background: 'var(--color-bg-elevated)',
+  border: '1px solid var(--color-outline)',
+  borderRadius: 'var(--radius-md)',
+  padding: 'var(--space-2) var(--space-3)',
+  minHeight: '2.5rem',
+};
+
+/** The day's one jw.org link: the first unread verse of the first unfinished chapter. */
+function jwReadLink(day: PlanDayView): { href: string; text: string; label: string } | undefined {
+  const point = resumePoint(day);
+  if (!point) return undefined;
+  const { chapter, verseNumber } = point;
+  const name = `${chapter.bookName.toLowerCase()} ${chapter.chapterNumber}`;
+  try {
+    return verseNumber
+      ? {
+          href: buildJwVerseLink(chapter.book, chapter.chapterNumber, verseNumber),
+          text: `${name}:${verseNumber} on jw.org`,
+          label: `continue at ${name}:${verseNumber} on jw.org (opens in new tab)`,
+        }
+      : {
+          href: buildJwLink(chapter.book, chapter.chapterNumber),
+          text: `${name} on jw.org`,
+          label: `read ${name} on jw.org (opens in new tab)`,
+        };
+  } catch {
+    return undefined; // unknown book code
+  }
+}
 
 export function ReadPageClient() {
   const { auth, userKey, isProvisioning, provisionFailed, retryProvision } = useAuthContext();
@@ -133,11 +164,10 @@ export function ReadPageClient() {
   });
 
   const { markRead, markUnread } = useVerseRead(dayKey);
-  const continueReading = useContinueReading(auth, userKey);
 
   // ── Start date (onboarding) ───────────────────────────────────────────────
-  const startToday = useMutation({
-    mutationFn: () => updateUser({ planStartDate: localDateString() }, auth!),
+  const setStartDate = useMutation({
+    mutationFn: (date: string) => updateUser({ planStartDate: date }, auth!),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['me'] });
       void queryClient.invalidateQueries({ queryKey: ['plan'] });
@@ -179,7 +209,7 @@ export function ReadPageClient() {
   );
   const completionPct = planDay ? dayCompletionPct(planDay) : 0;
   const isComplete = !!planDay && planDay.chapters.length > 0 && completionPct >= 100;
-  const jwChapter = planDay ? firstUnfinishedChapter(planDay) : undefined;
+  const readLink = planDay ? jwReadLink(planDay) : undefined;
 
   // ── Handlers ──────────────────────────────────────────────────────────────
   function findChapter(chapterId: number) {
@@ -326,53 +356,12 @@ export function ReadPageClient() {
       <div
         className="page"
         style={{
-          paddingTop: 'var(--space-8)',
-          // leave room for the continue pill above the bottom nav
-          paddingBottom: 'calc(var(--space-6) + 4rem)',
+          paddingTop: 'var(--space-6)',
           display: 'flex',
           flexDirection: 'column',
-          gap: 'var(--space-8)',
+          gap: 'var(--space-6)',
         }}
       >
-        <header>
-          <h1
-            style={{
-              fontFamily: 'var(--font-headline)',
-              fontSize: '2.25rem',
-              fontWeight: 500,
-              color: 'var(--color-text-primary)',
-              textTransform: 'lowercase',
-              margin: 0,
-              letterSpacing: '-0.02em',
-              lineHeight: 1.1,
-            }}
-          >
-            lectio
-          </h1>
-          <p
-            style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: '0.875rem',
-              color: 'var(--color-text-muted)',
-              textTransform: 'lowercase',
-              marginTop: 'var(--space-2)',
-              letterSpacing: '0.02em',
-            }}
-          >
-            your sanctuary of slow reflection.
-          </p>
-        </header>
-
-        {showNudge && (
-          <GuestBackupNudge
-            onDismiss={() => setShowNudge(false)}
-            onSignIn={() => {
-              setShowNudge(false);
-              router.push('/login');
-            }}
-          />
-        )}
-
         {me?.planStartDate === null && (
           <div style={softCard}>
             <p style={{ ...mutedText, color: 'var(--color-text-secondary)', margin: 0 }}>
@@ -381,18 +370,26 @@ export function ReadPageClient() {
             <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center', flexWrap: 'wrap' }}>
               <Button
                 variant="primary"
-                size="md"
-                onClick={() => startToday.mutate()}
-                disabled={startToday.isPending}
+                size="sm"
+                onClick={() => setStartDate.mutate(localDateString())}
+                disabled={setStartDate.isPending}
               >
-                {startToday.isPending ? 'saving…' : 'start today'}
+                {setStartDate.isPending ? 'saving…' : 'start today'}
               </Button>
-              <Link href="/settings" style={{ ...mutedText, fontSize: '0.875rem', color: 'var(--color-primary)' }}>
-                pick another date
-              </Link>
+              <span style={{ ...mutedText, fontSize: '0.875rem' }}>or</span>
+              <input
+                type="date"
+                aria-label="pick another date for day 1"
+                disabled={setStartDate.isPending}
+                max={localDateString()}
+                onChange={(e) => {
+                  if (isPlausibleStartDate(e.target.value)) setStartDate.mutate(e.target.value);
+                }}
+                style={dateInputStyle}
+              />
             </div>
-            {startToday.isError && (
-              <p style={{ ...mutedText, fontSize: '0.8125rem', margin: 0 }}>
+            {setStartDate.isError && (
+              <p role="status" style={{ ...mutedText, fontSize: '0.8125rem', margin: 0 }}>
                 that didn&apos;t save — try again in a moment
               </p>
             )}
@@ -409,45 +406,41 @@ export function ReadPageClient() {
           dayHref={(n) => `/read?day=${n}`}
           todayHref="/read"
           onMarkDayComplete={handleMarkDayComplete}
+          readLink={readLink}
         />
 
-        {jwChapter && (
-          <OpenInJWButton
-            book={jwChapter.book}
-            chapter={jwChapter.chapterNumber}
-            label={`${jwChapter.bookName.toLowerCase()} ${jwChapter.chapterNumber}`}
+        {showNudge && (
+          <GuestBackupNudge
+            onDismiss={() => setShowNudge(false)}
+            onSignIn={() => {
+              setShowNudge(false);
+              router.push('/login');
+            }}
           />
         )}
 
         {chapterItems.length > 0 && (
           <section aria-labelledby="chapters-heading">
-            <p
+            <h2
               id="chapters-heading"
               style={{
                 fontFamily: 'var(--font-headline)',
-                fontSize: '0.875rem',
-                fontWeight: 500,
-                color: 'var(--color-text-secondary)',
-                textTransform: 'lowercase',
-                letterSpacing: '0.06em',
-                marginBottom: 'var(--space-1)',
+                fontSize: '1.125rem',
+                fontWeight: 700,
+                color: 'var(--color-text-primary)',
+                letterSpacing: '-0.01em',
+                margin: 0,
               }}
             >
               chapters
-            </p>
-            <p style={{ ...mutedText, fontSize: '0.75rem', marginBottom: 'var(--space-4)' }}>
-              tap to mark read · tap again to undo · hold to choose verses
+            </h2>
+            <p style={{ ...mutedText, fontSize: '0.8125rem', margin: 'var(--space-1) 0 var(--space-4)' }}>
+              tap when read · tap again to undo · hold for single verses
             </p>
             <ChapterGrid chapters={chapterItems} onTap={handleTap} onLongPress={handleLongPress} />
           </section>
         )}
       </div>
-
-      <ContinuePill
-        position={continueReading.position}
-        isLoading={continueReading.isLoading}
-        isError={continueReading.isError}
-      />
 
       {modal && modalChapter && (
         <VerseSelectorModal

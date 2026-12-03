@@ -33,6 +33,21 @@ export function firstUnfinishedChapter(day: PlanDayView): PlanDayChapter | undef
 }
 
 /**
+ * Where to pick up this day's reading: the first unfinished chapter, and the
+ * first unread verse in it when the chapter is already started (null when the
+ * chapter is untouched or the whole day is read).
+ */
+export function resumePoint(
+  day: PlanDayView,
+): { chapter: PlanDayChapter; verseNumber: number | null } | undefined {
+  const chapter = firstUnfinishedChapter(day);
+  if (!chapter) return undefined;
+  const read = new Set(chapter.readVerseIds);
+  const i = chapter.verseIds.findIndex((id) => !read.has(id));
+  return { chapter, verseNumber: i > 0 ? chapter.verseNumbers[i] ?? null : null };
+}
+
+/**
  * Returns a copy of the day with the given verses marked read or unread.
  * Used for optimistic updates — verses outside the day are ignored.
  */

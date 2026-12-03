@@ -25,6 +25,8 @@ interface TodayCardProps {
   dayHref: (dayNumber: number) => string;
   todayHref: string;
   onMarkDayComplete: () => void;
+  /** The day's one jw.org link: where to pick up reading. */
+  readLink?: { href: string; text: string; label: string } | undefined;
 }
 
 const navLinkStyle: CSSProperties = {
@@ -62,6 +64,7 @@ export function TodayCard({
   dayHref,
   todayHref,
   onMarkDayComplete,
+  readLink,
 }: TodayCardProps) {
   const cardStyle: CSSProperties = {
     backgroundColor: 'var(--color-hero-bg)',
@@ -75,7 +78,7 @@ export function TodayCard({
   const pct = Math.round(completionPct);
 
   return (
-    <div style={cardStyle} role="region" aria-label={`day ${dayNumber} reading`}>
+    <section style={cardStyle} aria-label={`day ${dayNumber} reading`}>
       <div>
         {/* Day position + previous / next day */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
@@ -115,7 +118,7 @@ export function TodayCard({
           </nav>
         </div>
 
-        <h2
+        <h1
           style={{
             fontFamily: 'var(--font-headline)',
             fontSize: '2rem',
@@ -128,7 +131,7 @@ export function TodayCard({
           }}
         >
           {label}
-        </h2>
+        </h1>
       </div>
 
       {/* Progress */}
@@ -189,7 +192,38 @@ export function TodayCard({
             mark day {dayNumber} complete
           </Button>
         )}
+        {readLink && (
+          <a
+            href={readLink.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={readLink.label}
+            className="hero-link"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 'var(--space-2)',
+              minHeight: '3rem',
+              marginTop: 'var(--space-3)',
+              padding: '0 var(--space-4)',
+              borderRadius: 'var(--radius-full)',
+              border: '1.5px solid var(--color-hero-track)',
+              fontFamily: 'var(--font-headline)',
+              fontSize: '0.9375rem',
+              fontWeight: 600,
+              color: 'var(--color-hero-fg)',
+              textDecoration: 'none',
+              textAlign: 'center',
+            }}
+          >
+            {readLink.text}
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+              <path d="M5 2.5h6.5V9M11.5 2.5 3 11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </a>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

@@ -285,3 +285,11 @@ html[data-theme='sepia'] {
   margin: 0 auto;
   padding: 0 var(--page-gutter) var(--space-12);
 }
+
+/* Secondary link on the day panel */
+.hero-link {
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+.hero-link:hover {
+  background-color: var(--color-hero-track);
+}

@@ -29,6 +29,7 @@ import {
 } from '../../lib/api';
 import { useTheme } from '../../hooks/useTheme';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { isPlausibleStartDate } from '../../lib/dates';
 import { queryKeys } from '../../lib/queryKeys';
 import { clearGuestToken } from '../../lib/authStorage';
 import { logger } from '../../lib/logger';
@@ -81,13 +82,6 @@ const actionBtnStyle: React.CSSProperties = {
 };
 
 const DATE_SAVE_DELAY_MS = 700;
-
-/** A complete date with a believable year (not a half-typed 0202-…). */
-export function isPlausibleStartDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) return false;
-  const year = Number(value.slice(0, 4));
-  return year >= 2000 && year <= new Date().getFullYear() + 1;
-}
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
