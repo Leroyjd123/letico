@@ -145,8 +145,8 @@ function buildMockDb(data: unknown, error: unknown = null) {
 | markVersesRead — exceeds 500 | Throws BadRequestException |
 | getContinuePosition — unread exists | Returns correct verse with lowest global_order |
 | getContinuePosition — all read | Returns null (not an error) |
-| getProgressSummary — with reads | Returns correct completionPct (2dp), streakDays, aheadBehindVerses |
-| getProgressSummary — no reads | Returns zeros; aheadBehindVerses: null if no plan |
+| getProgressSummary — with reads | Returns correct completionPct (2dp), streakDays, aheadBehindDays (0 while today's reading is open) |
+| getProgressSummary — no reads | Returns zeros; aheadBehindDays: null if no start date |
 
 ### AnalyticsService — streak calculation tests
 

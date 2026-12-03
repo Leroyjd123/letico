@@ -212,8 +212,7 @@ SVG line chart, 100% width, 100px height. Dots at each data point. X-axis: day a
 
 | prop | type | description |
 |---|---|---|
-| `aheadBehindVerses` | number \| null | Positive = ahead, negative = behind |
-| `daysAheadBehind` | number \| null | Derived label for display |
+| `aheadBehindDays` | number \| null | Whole plan days: positive = ahead, negative = behind, 0 = on track, null = hidden |
 
 **language rules:**
 - Ahead: "currently X days ahead of your reading intention"

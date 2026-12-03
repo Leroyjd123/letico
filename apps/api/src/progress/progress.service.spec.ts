@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
-import { ProgressService, clampReadAt } from './progress.service';
+import { ProgressService, aheadBehind, clampReadAt } from './progress.service';
 import { SupabaseProvider } from '../supabase/supabase.provider';
 import { mockSupabase, mockProvider, type MockResult, type RecordedQuery } from '../testing/mock-supabase';
 
@@ -31,9 +31,10 @@ function planTables(startDate: string | null) {
           ],
         };
       }
-      if (q.has('maybeSingle')) {
-        const day = q.calls.filter((c) => c.method === 'eq').find((c) => c.args[0] === 'day_number')?.args[1];
-        return { data: { end_global_order: (day as number) * 10 } };
+      if (q.has('lte')) {
+        // whole days covered: days whose end_global_order (10, 20, 30) ≤ bound
+        const bound = q.calls.find((c) => c.method === 'lte')!.args[1] as number;
+        return { count: [10, 20, 30].filter((end) => end <= bound).length };
       }
       return { count: 3 };
     }
@@ -127,15 +128,49 @@ describe('ProgressService.getProgressSummary', () => {
   it('reports completion against the plan and the local-day streak', async () => {
     const { service } = await build({ from: planTables(null), rpc: rpc(15) });
     const s = await service.getProgressSummary(USER, 'Asia/Kolkata');
-    expect(s).toEqual({ totalVersesRead: 15, completionPct: 50, streakDays: 2, aheadBehindVerses: null });
+    expect(s).toEqual({ totalVersesRead: 15, completionPct: 50, streakDays: 2, aheadBehindDays: null });
   });
 
-  it('counts reading ahead as ahead (reads beyond today are included)', async () => {
-    // Start date today → today is day 1, expected 10 verses; 25 read in plan.
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-    const { service } = await build({ from: planTables(today), rpc: rpc(25) });
-    const s = await service.getProgressSummary(USER, 'Asia/Kolkata');
-    expect(s.aheadBehindVerses).toBe(15);
+  function startedDaysAgo(n: number): string {
+    const d = new Date(Date.now() - n * 86_400_000);
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+  }
+
+  it('is on track on the first morning, before anything is read', async () => {
+    const { service } = await build({ from: planTables(startedDaysAgo(0)), rpc: rpc(0) });
+    expect((await service.getProgressSummary(USER, 'Asia/Kolkata')).aheadBehindDays).toBe(0);
+  });
+
+  it("is on track while today's reading is still open", async () => {
+    // day 2 today, day 1 (10 verses) done, day 2 half read
+    const { service } = await build({ from: planTables(startedDaysAgo(1)), rpc: rpc(15) });
+    expect((await service.getProgressSummary(USER, 'Asia/Kolkata')).aheadBehindDays).toBe(0);
+  });
+
+  it('counts whole days read past today as ahead', async () => {
+    // day 1 today, 25 verses read → days 1 and 2 done
+    const { service } = await build({ from: planTables(startedDaysAgo(0)), rpc: rpc(25) });
+    expect((await service.getProgressSummary(USER, 'Asia/Kolkata')).aheadBehindDays).toBe(1);
+  });
+
+  it('is behind only once a past day is unfinished', async () => {
+    // day 3 today, only day 1 done → day 2 is outstanding
+    const { service } = await build({ from: planTables(startedDaysAgo(2)), rpc: rpc(10) });
+    expect((await service.getProgressSummary(USER, 'Asia/Kolkata')).aheadBehindDays).toBe(-1);
+  });
+});
+
+describe('aheadBehind', () => {
+  it.each([
+    [0, 1, 0],
+    [1, 1, 0],
+    [3, 1, 2],
+    [4, 5, 0],
+    [5, 5, 0],
+    [2, 5, -2],
+    [0, 5, -4],
+  ])('%i days done on day %i → %i', (done, today, expected) => {
+    expect(aheadBehind(done, today)).toBe(expected);
   });
 });
 

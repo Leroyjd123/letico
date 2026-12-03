@@ -285,7 +285,7 @@ Returns the user's reading analytics.
     "totalVersesRead": 9934,
     "completionPct": 31.97,
     "streakDays": 5,
-    "aheadBehindVerses": 120
+    "aheadBehindDays": 2
   }
 }
 ```
@@ -293,7 +293,7 @@ Returns the user's reading analytics.
 **field notes:**
 - `completionPct`: `totalVersesRead / 31102 * 100`, rounded to 2 decimal places.
 - `streakDays`: consecutive UTC calendar days with ≥ 1 verse read, counting back from today. Note: uses UTC calendar days — see A6 in PRD for the known timezone edge case.
-- `aheadBehindVerses`: `(verse_reads in plan_days 1–N) − (total verses in plan_days 1–N)`, where N = today's plan day number. Positive = ahead, negative = behind, 0 = on plan, null = no active plan. Both operands are derived from `verse_reads` and the plan definition — never stored.
+- `aheadBehindDays`: whole plan days ahead (+) or behind (−), using each day's real length. D = the number of plan days (from day 1) that the verses read in the plan fully cover; T = today's plan day number. Today's reading is open all day, so D = T − 1 or D = T is on track (0); D > T is D − T days ahead; D < T − 1 is (T − 1) − D days behind. null = no start date. Derived from `verse_reads` and the plan definition — never stored.
 
 ---
 

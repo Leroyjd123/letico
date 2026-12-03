@@ -31,6 +31,19 @@ import type {
 const MAX_BACKDATE_MS = 30 * 86_400_000;
 const EXPORT_PAGE_SIZE = 1000;
 
+/**
+ * Whole days ahead (+) or behind (−) the plan.
+ *
+ * Today's reading is open all day: with everything up to yesterday done the
+ * reader is on track (0), whether or not today's reading is finished yet.
+ * Reading past today counts as ahead.
+ */
+export function aheadBehind(daysDone: number, today: number): number {
+  if (daysDone >= today) return daysDone - today;
+  if (daysDone === today - 1) return 0;
+  return daysDone - (today - 1);
+}
+
 /** Picks the read timestamp: the client's (offline queue) clamped to [now − 30d, now]. */
 export function clampReadAt(clientReadAt: string | undefined, now: Date = new Date()): string {
   if (!clientReadAt) return now.toISOString();
@@ -134,7 +147,7 @@ export class ProgressService {
     const lastDay = bounds.find((d) => d.day_number === plan.totalDays);
 
     let completionPct = 0;
-    let aheadBehindVerses: number | null = null;
+    let aheadBehindDays: number | null = null;
 
     if (firstDay && lastDay) {
       const planStart = firstDay.start_global_order;
@@ -150,20 +163,16 @@ export class ProgressService {
       completionPct = Math.round((versesReadInPlan / planTotal) * 10000) / 100;
 
       if (plan.planStartDate) {
-        // Everything up to and including today's reading is "expected".
-        // Reading ahead counts as ahead; this assumes a sequential plan.
         const today = todayDayNumber(plan.planStartDate, timeZone, plan.totalDays);
-        const { data: todayRow, error: todayError } = await db
+        // How many whole plan days the reads add up to, from day 1 (the plan
+        // is read in order). Real day lengths, not an average.
+        const { count, error: daysError } = await db
           .from('plan_days')
-          .select('end_global_order')
+          .select('day_number', { count: 'exact', head: true })
           .eq('plan_id', plan.planId)
-          .eq('day_number', today)
-          .maybeSingle();
-        if (todayError) dbError('SUMMARY_FAILED', todayError);
-        if (todayRow) {
-          const expected = (todayRow as { end_global_order: number }).end_global_order - planStart + 1;
-          aheadBehindVerses = versesReadInPlan - expected;
-        }
+          .lte('end_global_order', planStart + versesReadInPlan - 1);
+        if (daysError) dbError('SUMMARY_FAILED', daysError);
+        aheadBehindDays = aheadBehind(count ?? 0, today);
       }
     }
 
@@ -171,7 +180,7 @@ export class ProgressService {
       totalVersesRead: totalRes.count ?? 0,
       completionPct,
       streakDays: (streakRes.data as number | null) ?? 0,
-      aheadBehindVerses,
+      aheadBehindDays,
     };
   }
 

@@ -301,7 +301,7 @@ user goes offline
 | id | requirement |
 |---|---|
 | P6-F1 | Analytics screen: "your journey" heading, status card, completion %, streak, graph |
-| P6-F2 | GET /progress/summary: returns totalVersesRead, completionPct, streakDays, aheadBehindVerses |
+| P6-F2 | GET /progress/summary: returns totalVersesRead, completionPct, streakDays, aheadBehindDays |
 | P6-F3 | Streak = calendar days with ≥ 1 verse read (UTC). Resets at midnight UTC if no reads that day |
 | P6-F4 | Completion % = totalVersesRead / totalBibleVerses × 100, 2 decimal places |
 | P6-F5 | Ahead/behind = (verse_reads in plan_days 1–N) − (total verses in plan_days 1–N), where N = today's plan day number. Positive = ahead; negative = behind; 0 = on plan. |

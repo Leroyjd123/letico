@@ -16,7 +16,7 @@
  *   - No gamification language
  *   - Only one permitted solid border: 2px solid var(--color-primary) for active plan
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '../../components/providers/AuthProvider';
 import { getBrowserSupabaseClient } from '../../lib/supabase';
@@ -78,6 +78,15 @@ const actionBtnStyle: React.CSSProperties = {
   textTransform: 'lowercase',
 };
 
+const DATE_SAVE_DELAY_MS = 700;
+
+/** A complete date with a believable year (not a half-typed 0202-…). */
+export function isPlausibleStartDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) return false;
+  const year = Number(value.slice(0, 4));
+  return year >= 2000 && year <= new Date().getFullYear() + 1;
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function SettingsPageClient() {
@@ -127,13 +136,35 @@ export function SettingsPageClient() {
   const updateUserMutation = useMutation({
     mutationFn: (dto: { planId?: string; planStartDate?: string | null }) =>
       updateUser(dto, auth!),
-    onSuccess: () => {
-      // Plan or start date changes what "today" is and every day's offset.
+    onSuccess: (result) => {
+      // Show the saved values straight away, then refetch everything:
+      // plan or start date changes what "today" is and every day's offset.
+      queryClient.setQueryData<typeof me>(queryKeys.me(userKey), (prev) =>
+        prev ? { ...prev, ...result } : prev,
+      );
       void queryClient.invalidateQueries({ queryKey: ['me'] });
       void queryClient.invalidateQueries({ queryKey: ['plan'] });
       void queryClient.invalidateQueries({ queryKey: ['progress'] });
     },
   });
+
+  // ── Start date ────────────────────────────────────────────────────────────
+  // Kept as a draft while typing and saved once it settles (or on leaving the
+  // field). Typing a year one digit at a time would otherwise save 0002-…,
+  // 0020-…, 0202-… on the way to 2026-…, refetching every screen each time.
+  const [dateDraft, setDateDraft] = useState<string | null>(null);
+  const dateTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(dateTimer.current), []);
+
+  function saveStartDate(value: string) {
+    clearTimeout(dateTimer.current);
+    if (!isPlausibleStartDate(value)) return;
+    if (!auth || value === me?.planStartDate) {
+      setDateDraft(null);
+      return;
+    }
+    updateUserMutation.mutate({ planStartDate: value }, { onSettled: () => setDateDraft(null) });
+  }
 
   // ── Reset progress ────────────────────────────────────────────────────────
   const [resetConfirm, setResetConfirm] = useState(false);
@@ -366,10 +397,17 @@ export function SettingsPageClient() {
             id="plan-start-date"
             type="date"
             disabled={!auth}
-            value={me?.planStartDate ?? ''}
+            value={dateDraft ?? me?.planStartDate ?? ''}
             onChange={(e) => {
-              if (!auth || !e.target.value) return;
-              updateUserMutation.mutate({ planStartDate: e.target.value });
+              const value = e.target.value;
+              setDateDraft(value);
+              clearTimeout(dateTimer.current);
+              dateTimer.current = setTimeout(() => saveStartDate(value), DATE_SAVE_DELAY_MS);
+            }}
+            onBlur={() => {
+              if (dateDraft === null) return;
+              if (isPlausibleStartDate(dateDraft)) saveStartDate(dateDraft);
+              else setDateDraft(null); // half-typed: put the saved date back
             }}
             style={{
               fontFamily: 'var(--font-body)',

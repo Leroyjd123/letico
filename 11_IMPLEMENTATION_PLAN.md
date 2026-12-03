@@ -61,7 +61,7 @@ interface Verse { id: number; chapterId: number; number: number; text: string; }
 interface PlanDayView { dayNumber: number; label: string; book: string; chapter: number; startVerse: number; endVerse: number; startVerseId: number; endVerseId: number; isToday: boolean; offsetFromToday: number; }
 interface VerseReadResult { inserted: number; alreadyRead: number; }
 interface ContinuePosition { bookUsfm: string; bookName: string; chapterNumber: number; verseNumber: number; verseId: number; }
-interface ProgressSummary { totalVersesRead: number; completionPct: number; streakDays: number; aheadBehindVerses: number | null; }
+interface ProgressSummary { totalVersesRead: number; completionPct: number; streakDays: number; aheadBehindDays: number | null; }
 interface GuestUser { guestToken: string; createdAt: string; }
 interface VerseRange { startVerseId: number; endVerseId: number; }
 ```
@@ -852,12 +852,10 @@ A calm, non-judgmental stats screen with completion %, streak, ahead/behind, and
   - Walk the dates from today backwards: count consecutive days. If today is not in the list, streak = 0. If yesterday is not in the list after today, streak stops.
   - Streak resets if any calendar day (UTC) has no reads between the last streak day and today.
 
-  **aheadBehindVerses:**
-  - If user has no plan: return `null`
-  - Compute `expectedDayNumber = daysBetween(plan_start_date, today) + 1`
-  - Query the cumulative plan range up to today: sum of verses from day 1 to day `expectedDayNumber` (join `plan_days`, sum `(end_verse.global_order - start_verse.global_order + 1)`)
-  - Query verses actually read that fall within that cumulative range: use `count_verses_read_in_range(userId, planDay1StartVerseId, todayEndVerseId)`
-  - `aheadBehindVerses = versesReadInPlanRange - expectedVerseCount` — positive = ahead, negative = behind
+  **aheadBehindDays** (replaces the original verse-based `aheadBehindVerses`):
+  - If user has no start date: return `null`
+  - T = today's plan day number; D = number of plan days (from day 1) fully covered by the verses read in the plan
+  - Today's reading is open all day: D = T − 1 or D = T → 0 (on track); D > T → D − T ahead; D < T − 1 → D − (T − 1) behind
 
 - Add `GET /progress/daily-counts?days=7` endpoint returning `Array<{ date: string; count: number }>` for the last 7 UTC days
 
@@ -883,13 +881,12 @@ A calm, non-judgmental stats screen with completion %, streak, ahead/behind, and
 #### Task 6.3 — StatusCard Component
 **Files to create:**
 - `/lectio/apps/web/components/analytics/StatusCard.tsx`:
-  - Props: `aheadBehindVerses: number | null`
+  - Props: `aheadBehindDays: number | null` (whole plan days, computed by the API)
   - Language rules (enforced in this component — never in the service):
     - `> 0`: "currently X days ahead of your reading intention"
     - `< 0`: "currently X days behind your reading intention" — explicitly NOT "you're behind" or "you missed"
     - `=== 0`: "you're right on track with your reading intention"
     - `null`: shows only completion %, no ahead/behind sentence
-  - To convert `aheadBehindVerses` to days: divide by average verses/day for the plan (1yr = ~85)
   - `aria-label`: same text as displayed
   - Background: `rgba(227,226,223,0.35)` — but this must be a token, add `--color-stat-card-bg` to `tokens.ts`
 
@@ -940,7 +937,7 @@ For `StatusCard`, add a test that explicitly checks the rendered text does NOT c
 1. `GET /api/progress/summary` for a user with known reads returns mathematically correct values (verify manually)
 2. Completion % for 31,102 reads = 100.00; for 15,551 reads = 50.00
 3. Streak = 0 if no reads today or yesterday; streak = N for N consecutive UTC days with reads
-4. `aheadBehindVerses` = 0 if user has read exactly the plan amount for today
+4. `aheadBehindDays` = 0 while yesterday's reading is done and today's is still open
 5. Analytics screen renders with 0 reads (empty state) — no crash, no undefined errors
 6. The word "missed", "behind" (standalone), "late", "urgent", or "you need to" does not appear anywhere on the analytics screen — search the rendered HTML
 7. ProgressGraph renders 7 data points as SVG elements

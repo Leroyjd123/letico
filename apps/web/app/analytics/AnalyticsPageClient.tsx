@@ -4,7 +4,7 @@
  *
  * Data flow:
  *   1. useAuthContext() → AuthContext
- *   2. GET /api/progress/summary → ProgressSummary (completionPct, streakDays, aheadBehindVerses)
+ *   2. GET /api/progress/summary → ProgressSummary (completionPct, streakDays, aheadBehindDays)
  *   3. GET /api/progress/daily-counts?days=7 → DailyCount[]
  *
  * Renders: two StatCards, StatusCard, ProgressGraph.
@@ -175,7 +175,7 @@ export function AnalyticsPageClient() {
           </div>
 
           {/* Ahead / behind sentence — omitted when no plan */}
-          <StatusCard aheadBehindVerses={summary.aheadBehindVerses} />
+          <StatusCard aheadBehindDays={summary.aheadBehindDays} />
 
           {/* 7-day activity graph — only shown when there is recent activity */}
           {!dailyLoading && hasRecentActivity && (

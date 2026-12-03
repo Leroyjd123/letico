@@ -8,7 +8,7 @@ const meta: Meta<typeof StatusCard> = {
 export default meta;
 type Story = StoryObj<typeof StatusCard>;
 
-export const Ahead: Story = { args: { aheadBehindVerses: 255 } };
-export const Behind: Story = { args: { aheadBehindVerses: -170 } };
-export const OnTrack: Story = { args: { aheadBehindVerses: 0 } };
-export const NoPlan: Story = { args: { aheadBehindVerses: null } };
+export const Ahead: Story = { args: { aheadBehindDays: 3 } };
+export const Behind: Story = { args: { aheadBehindDays: -2 } };
+export const OnTrack: Story = { args: { aheadBehindDays: 0 } };
+export const NoPlan: Story = { args: { aheadBehindDays: null } };

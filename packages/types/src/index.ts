@@ -94,7 +94,11 @@ export interface ProgressSummary {
   completionPct: number;
   /** Consecutive local days with at least one verse read */
   streakDays: number;
-  aheadBehindVerses: number | null;
+  /**
+   * Whole plan days ahead (+) or behind (−). 0 = on track (yesterday's reading
+   * done; today's is open all day). null without a start date.
+   */
+  aheadBehindDays: number | null;
 }
 
 export interface GuestUser {
