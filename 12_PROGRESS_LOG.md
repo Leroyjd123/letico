@@ -1,7 +1,7 @@
 # lectio — Project Progress Log
 
-**Version:** 1.2
-**Last Updated:** 2026-03-30
+**Version:** 1.8
+**Last Updated:** 2026-12-03
 
 ---
 
@@ -35,9 +35,9 @@
 | --- | --- |
 | **Active Phase** | Phase 7 — Polish & Hardening |
 | **Last Completed Phase** | Phase 7 — Polish & Hardening |
-| **Last Updated By** | Codex |
-| **Last Updated On** | 2026-04-07 |
-| **Next Step** | Verify the hardening pass in-browser and stage the release branch |
+| **Last Updated By** | Claude (Claude Code) |
+| **Last Updated On** | 2026-12-03 |
+| **Next Step** | Apply migration 003 in Supabase, schedule `archive_inactive_guests('90 days')`, then start the redesign |
 
 ---
 
@@ -238,6 +238,26 @@
   - **Also:** undo (tap a read chapter / `POST /progress/verses/unmark`), offline `readAt`, poison-queue handling, guest token kept until migration succeeds (auto-retry), realtime publication, keyboard-operable tiles, continue pill no longer hidden under the nav, start-date onboarding, empty/duplicate plans removed, web production build fixed.
 - **Tests:** SQL functions run against real Postgres (`pnpm --filter @lectio/api db:test`); API and web unit tests rewritten around behaviour; E2E specs updated to the current UI.
 - **Not done (follow-up):** migrate inline styles to CSS modules and the full DESIGN.md pass; NWT vs KJV versification differences (e.g. verses NWT omits); a PWA/service worker so the app opens offline after a reload.
+- **Status:** Fixed on branch `claude/youthful-maxwell-xd5um0`
+
+---
+
+### [ISSUE-005] Second deep review — fonts, data safety, stuck screens, speed
+
+- **Raised by:** Claude (Claude Code), at the request of the project owner
+- **Date:** 2026-12-03
+- **Problems found and fixed** (no new components; existing `EmptyState`, `RetryButton`, `Text` etc. reused):
+  - **Brand fonts never loaded.** The `--font-*` tokens on `:root` overrode the next/font variables, so every heading used the system font. Tokens now leave fonts to next/font (Storybook opts in).
+  - **Contrast below WCAG AA** for muted text (2.4–3.1:1) and read-tile ticks in dark mode. Muted, secondary and success colours raised to ≥ 4.5:1 in all three themes.
+  - **A tap could be lost** when IndexedDB failed (Safari drops it in the background). The queue falls back to memory, stores quick taps in order in one transaction, is tagged per account (`belongsTo`), syncs one tab at a time (Web Locks), and unsynced changes are re-applied over every fetched day so a reload never shows stale state.
+  - **Crash with site storage blocked**, **"loading…" forever after an unexpected sign-out**, and **endless skeletons** on read/plan/journey when a request failed: storage access guarded everywhere, a fresh guest is provisioned when the session ends, every screen shows a retry, and `?day=999` says the day isn't in the plan. Queries retry only transient errors.
+  - **"1 day behind" every morning.** The summary now returns `aheadBehindDays` from real plan-day lengths, with today's reading open all day.
+  - **Start date saved on every keystroke** (0002-…, 0020-…). Draft, short pause, believable year only.
+  - **Round trips:** CORS preflights cached 2 h, JWTs checked with `getClaims` and remembered ≤ 1 min, default plan and plan length cached 5 min, `/plan/day` lookups in parallel.
+  - **Migration 003:** `safe_tz` (offsets such as `+05:30` were read backwards by Postgres; unknown zones caused 500s), write RLS policies dropped (only the API writes), archived reads cascade on user delete, `archive_inactive_guests(interval)`; the app starts a fresh guest when its token is archived (a failed lookup is now a 500, not a 401).
+  - **Also:** day labels across books read as a range (`1 john 5 – jude 1`), the 7-day graph no longer scales its text with the screen width, stat cards fit on 320 px phones, the verse picker locks page scroll and returns focus, sign-in accepts 6–10 digit codes with a "send a new code" button, sign-out reports failures, dead code removed (`verseRange`, web Bible wrappers, `GET /progress/reads`), docs 04/05 and README updated.
+- **Tests:** API 74, web 48 (the 32 `verseRange` tests went with the dead code), SQL tests include 003 and run it twice; checked in a browser against a production build.
+- **Not done (follow-up):** an `app/error.tsx` boundary (left out because no new components were wanted in this pass); the API still keeps its own copies of response types instead of importing `@lectio/types`; the redesign itself.
 - **Status:** Fixed on branch `claude/youthful-maxwell-xd5um0`
 
 ---
@@ -444,3 +464,4 @@ _Add new agents here when they first contribute to the project._
 | 1.5 | 2026-04-01 | Claude Sonnet 4.6 | Phase 6 complete — analytics screen, streak, ahead/behind, ProgressGraph, BottomNav analytics tab, 56 tests passing |
 | 1.6 | 2026-04-02 | Claude Sonnet 4.6 | Phase 7 complete — theme system, settings page, error state components, a11y fixes, Storybook 8, Playwright E2E, 75 API tests passing |
 | 1.7 | 2026-11-10 | Claude (Claude Code) | ISSUE-004 — deep review fixes: data loss, session leak, reading flow, security, time zones |
+| 1.8 | 2026-12-03 | Claude (Claude Code) | ISSUE-005 — second review: fonts, contrast, reading-change safety, stuck screens, ahead/behind, speed, migration 003 |

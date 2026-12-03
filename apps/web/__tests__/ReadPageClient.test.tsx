@@ -42,7 +42,8 @@ jest.mock('../components/providers/AuthProvider', () => ({
 }));
 
 let search = new URLSearchParams();
-jest.mock('next/navigation', () => ({ useSearchParams: () => search }));
+const push = jest.fn();
+jest.mock('next/navigation', () => ({ useSearchParams: () => search, useRouter: () => ({ push }) }));
 
 // ── Fixture: a day that crosses a book boundary ─────────────────────────────
 function crossBookDay(overrides: Partial<PlanDayView> = {}): PlanDayView {
@@ -50,7 +51,7 @@ function crossBookDay(overrides: Partial<PlanDayView> = {}): PlanDayView {
     planId: 'plan-1',
     dayNumber: 52,
     totalDays: 365,
-    label: 'deuteronomy 34 · matthew 1',
+    label: 'deuteronomy 34 – matthew 1',
     book: 'DEU',
     chapter: 34,
     startVerse: 1,

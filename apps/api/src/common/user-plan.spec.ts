@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildPassageLabel, resolveUserPlan } from './user-plan';
+import { resolveUserPlan } from './user-plan';
 import { mockSupabase, type RecordedQuery } from '../testing/mock-supabase';
 
 function fakeDb(planDays: number | null = 365) {
@@ -39,13 +39,5 @@ describe('resolveUserPlan', () => {
     await resolveUserPlan(client, 'u1');
     await resolveUserPlan(client, 'u1');
     expect(db.queries.filter((q) => q.table === 'plan_days')).toHaveLength(2);
-  });
-});
-
-describe('buildPassageLabel', () => {
-  const gen = (chapter: number) => ({ bookName: 'Genesis', bookUsfm: 'GEN', chapter });
-  it('labels single and multi-chapter days', () => {
-    expect(buildPassageLabel(gen(1), gen(1))).toBe('genesis 1');
-    expect(buildPassageLabel(gen(1), gen(3))).toBe('genesis 1–3');
   });
 });

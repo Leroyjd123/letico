@@ -105,7 +105,7 @@ export function AnalyticsPageClient() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: '1fr 1fr 1fr',
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', // long numbers shrink, never overflow
               gap: 'var(--space-3)',
             }}
           >
@@ -165,7 +165,7 @@ export function AnalyticsPageClient() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: '1fr 1fr 1fr',
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', // long numbers shrink, never overflow
               gap: 'var(--space-3)',
             }}
           >

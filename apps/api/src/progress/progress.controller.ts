@@ -19,7 +19,6 @@ import {
   MarkVersesReadDto,
   UnmarkVersesReadDto,
   DailyCountsQueryDto,
-  ReadsInRangeQueryDto,
 } from './progress.types';
 
 @Controller('progress')
@@ -65,17 +64,6 @@ export class ProgressController {
     @TimeZone() tz: string,
   ) {
     const data = await this.progressService.getDailyCounts(user.id, query.days, tz);
-    return { data };
-  }
-
-  /** GET /api/progress/reads?startVerseId=X&endVerseId=Y */
-  @Get('reads')
-  async getReadVerseIds(@Query() query: ReadsInRangeQueryDto, @CurrentUser() user: { id: string }) {
-    const data = await this.progressService.getReadVerseIdsInRange(
-      user.id,
-      query.startVerseId,
-      query.endVerseId,
-    );
     return { data };
   }
 

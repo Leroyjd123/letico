@@ -73,14 +73,18 @@ export async function resolveUserPlan(db: SupabaseClient, userId: string): Promi
   };
 }
 
-/** "genesis 1", "genesis 1–3" or "deuteronomy 34 · matthew 1" */
+/**
+ * "genesis 1", "genesis 1–3" or, across books, "1 john 5 – jude 1": a range,
+ * so a day that runs through books in between (2 and 3 john) doesn't read as
+ * if it skipped them.
+ */
 export function buildPassageLabel(
   start: { bookName: string; bookUsfm: string; chapter: number },
   end: { bookName: string; bookUsfm: string; chapter: number },
 ): string {
   const startBook = start.bookName.toLowerCase();
   if (start.bookUsfm !== end.bookUsfm) {
-    return `${startBook} ${start.chapter} · ${end.bookName.toLowerCase()} ${end.chapter}`;
+    return `${startBook} ${start.chapter} – ${end.bookName.toLowerCase()} ${end.chapter}`;
   }
   if (start.chapter === end.chapter) return `${startBook} ${start.chapter}`;
   return `${startBook} ${start.chapter}–${end.chapter}`;

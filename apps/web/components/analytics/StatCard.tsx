@@ -13,7 +13,10 @@ export function StatCard({ label, value }: StatCardProps) {
     <div
       style={{
         backgroundColor: 'var(--color-stat-card-bg)',
-        padding: 'var(--space-4)',
+        padding: 'var(--space-4) var(--space-3)',
+        minWidth: 0,
+        // the value below is sized from this card's width (cqi units)
+        containerType: 'inline-size',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'flex-start',
@@ -35,9 +38,11 @@ export function StatCard({ label, value }: StatCardProps) {
         variant="display" 
         style={{ 
           fontFamily: 'var(--font-headline)', 
-          fontSize: '40px', 
-          fontWeight: 300, 
-          marginTop: 'var(--space-2)' 
+          // sized from the card's width, so even "31102" fits on a 320px phone
+          fontSize: 'min(2.5rem, 30cqi)',
+          fontWeight: 300,
+          marginTop: 'var(--space-2)',
+          fontVariantNumeric: 'tabular-nums',
         }}
       >
         {value}

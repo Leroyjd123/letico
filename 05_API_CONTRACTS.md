@@ -1,11 +1,12 @@
 # lectio — api contracts
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Base URL:** `https://api.lectio.app/api` (production) | `http://localhost:4000/api` (local)  
 **Auth:** Bearer token (Supabase JWT) via `Authorization: Bearer <token>` header  
 **Guest auth:** `X-Guest-Token: <guest_token>` header for unauthenticated users  
+**Time zone:** `X-Timezone: <IANA zone>` (optional, every request)  
 **Content-Type:** `application/json`  
-**Last Updated:** 2026-03-28
+**Last Updated:** 2026-12-03
 
 ---
 
@@ -15,6 +16,11 @@
 - Success responses wrap data in `{ "data": ... }`.
 - Error responses use `{ "error": { "code": "...", "message": "..." } }`.
 - All timestamps are ISO 8601 UTC strings.
+- "Today", streaks and daily counts follow the reader's **local** calendar: the
+  web client sends its IANA zone in `X-Timezone` (e.g. `Asia/Kolkata`).
+  Missing, unknown or offset values (`+05:30`, `UTC+5`) fall back to UTC —
+  offsets are refused because Postgres reads them with the opposite sign.
+- A user without a plan follows the **default plan** (`plans.is_default`).
 - Verse IDs are integers (serial, 1-based). Never expose `global_order` in responses.
 - Text fields: lowercase display is a UI concern, not an API concern. API returns natural case.
 
@@ -124,9 +130,20 @@ Returns all verses for a chapter with text.
 
 ## 2. plan endpoints
 
+### GET /plan/list
+
+Plans that have days, default plan first. **auth:** None.
+
+```json
+{ "data": [ { "id": "uuid", "name": "1 year plan", "totalDays": 365, "isDefault": true } ] }
+```
+
+---
+
 ### GET /plan/today
 
-Returns today's plan day view for the authenticated user. "Today" is computed from `user.plan_start_date` and the current UTC date.
+Today's plan day for the caller: day `(local today − plan_start_date) + 1`,
+clamped to the plan; day 1 when there is no start date.
 
 **auth:** Required (Bearer or X-Guest-Token).
 
@@ -134,14 +151,29 @@ Returns today's plan day view for the authenticated user. "Today" is computed fr
 ```json
 {
   "data": {
+    "planId": "uuid",
     "dayNumber": 42,
-    "label": "genesis 12–15",
-    "book": "Genesis",
-    "chapter": 12,
+    "totalDays": 365,
+    "label": "deuteronomy 34 – matthew 1",
+    "book": "DEU",
+    "chapter": 34,
     "startVerse": 1,
-    "endVerse": 20,
-    "startVerseId": 322,
-    "endVerseId": 341,
+    "endVerse": 25,
+    "startVerseId": 5842,
+    "endVerseId": 23170,
+    "chapters": [
+      {
+        "chapterId": 187,
+        "chapterNumber": 34,
+        "book": "DEU",
+        "bookName": "Deuteronomy",
+        "verseIds": [5842, 5843],
+        "verseNumbers": [1, 2],
+        "readVerseIds": [5842]
+      }
+    ],
+    "totalVerses": 37,
+    "versesRead": 1,
     "isToday": true,
     "offsetFromToday": 0
   }
@@ -149,60 +181,44 @@ Returns today's plan day view for the authenticated user. "Today" is computed fr
 ```
 
 **notes:**
-- If `plan_start_date` is null, returns day 1.
-- `startVerseId` and `endVerseId` are the verse table IDs (not global_order — that is internal).
-- A plan day may span multiple chapters; `label` is a human-readable summary.
+- `chapters` lists every chapter of the day in reading order, across book
+  boundaries, with its verse ids and which are already read.
+- `label` names the first and last chapter. Across books it is a range,
+  `"1 john 5 – jude 1"`, which includes the books in between (2 and 3 john).
+- `startVerseId` / `endVerseId` are verse table ids (never `global_order`).
 
 ---
 
 ### GET /plan/:planId/day/:dayNumber
 
-Returns any plan day by day number. Allows read-ahead and backfill navigation.
+Any day of a plan, for reading ahead or catching up. Same shape as `/plan/today`.
+`isToday` / `offsetFromToday` are relative to the caller's own plan schedule.
 
 **auth:** Required.
 
-**response 200:** Same shape as `/plan/today`.
-
 **response 404:**
 ```json
-{ "error": { "code": "PLAN_DAY_NOT_FOUND", "message": "Day 400 not found in plan" } }
+{ "error": { "code": "PLAN_DAY_NOT_FOUND", "message": "Plan day 400 not found" } }
 ```
 
 ---
 
-### GET /plan/:planId/days
+### GET /plan/:planId/days/summary
 
-Returns a paginated list of plan days for the plan view screen. This endpoint exists because the plan view must render all 365 days — fetching them one-by-one via `/day/:dayNumber` would be 365 round trips.
+Every day of the plan with its completion %, computed in one SQL query
+(`plan_days_summary`).
 
 **auth:** Required.
-**query params:** `limit` (default 50, max 100), `offset` (default 0).
 
-**response 200:**
 ```json
 {
-  "data": {
-    "items": [
-      {
-        "dayNumber": 1,
-        "label": "genesis 1–3",
-        "startVerseId": 1,
-        "endVerseId": 83,
-        "isToday": false,
-        "offsetFromToday": -41
-      },
-      ...
-    ],
-    "total": 365,
-    "limit": 50,
-    "offset": 0
-  }
+  "data": [
+    { "dayNumber": 1, "label": "genesis 1–3", "completionPct": 100, "isToday": false, "offsetFromToday": -41 }
+  ]
 }
 ```
 
-**notes:**
-
-- `completionPct` is **not** included in this list response — it would require 50 DB calls per page. The plan view renders rows without completion % initially, then loads per-day completion via a separate mechanism (either lazy-loading per visible row or a bulk completion endpoint in a future phase).
-- `offsetFromToday` is computed from `user.plan_start_date` and today's UTC date. Negative = past, 0 = today, positive = future.
+**response 404:** `PLAN_NOT_FOUND` when the plan has no days.
 
 ---
 
@@ -210,41 +226,43 @@ Returns a paginated list of plan days for the plan view screen. This endpoint ex
 
 ### POST /progress/verses
 
-Batch marks verses as read. Idempotent — re-marking already-read verses is a no-op (upsert).
+Marks verses as read. Idempotent — re-marking is a no-op (insert, ignore on conflict).
 
 **auth:** Required (Bearer or X-Guest-Token).
 
 **request body:**
 ```json
-{
-  "verseIds": [1, 2, 3, 4, 5]
-}
+{ "verseIds": [1, 2, 3, 4, 5], "readAt": "2026-06-14T08:00:00Z" }
 ```
 
 **validation:**
-- `verseIds`: array of integers, min 1 item, max 500 items.
-- All verse IDs must exist in the verses table. Unknown IDs are silently ignored (no 400).
+- `verseIds`: 1–500 integers. Unknown ids → 400 `INVALID_REFERENCE`.
+- `readAt` (optional): when the change was made (offline queue). Clamped to
+  the last 30 days and never the future; defaults to now.
 
 **response 200:**
 ```json
-{
-  "data": {
-    "inserted": 3,
-    "alreadyRead": 2
-  }
-}
+{ "data": { "inserted": 3, "alreadyRead": 2 } }
 ```
 
-**response 400 (empty array):**
+---
+
+### POST /progress/verses/unmark
+
+Undo: marks verses as unread again (deletes the rows).
+
+**request body:** `{ "verseIds": [4, 5] }` (1–500 integers)
+
+**response 200:**
 ```json
-{ "error": { "code": "INVALID_INPUT", "message": "verseIds must contain at least 1 item" } }
+{ "data": { "removed": 2 } }
 ```
 
 ---
 
 ### GET /progress/continue
 
-Returns the next unread verse — the user's continue reading position. This is the verse with the lowest `global_order` that has no `verse_read` row for the current user.
+Returns the next unread verse in the user's plan — the continue reading position (`first_unread_verse`).
 
 **auth:** Required.
 
@@ -268,7 +286,7 @@ Returns the next unread verse — the user's continue reading position. This is 
 }
 ```
 
-**note:** A `null` data value means the user has read all 31,102 verses. The UI should show a special end-state message. This is not an error.
+**note:** A `null` data value means the user has read every verse of the plan. The UI should show a special end-state message. This is not an error.
 
 ---
 
@@ -291,9 +309,40 @@ Returns the user's reading analytics.
 ```
 
 **field notes:**
-- `completionPct`: `totalVersesRead / 31102 * 100`, rounded to 2 decimal places.
-- `streakDays`: consecutive UTC calendar days with ≥ 1 verse read, counting back from today. Note: uses UTC calendar days — see A6 in PRD for the known timezone edge case.
+- `completionPct`: verses read within the user's plan ÷ verses in the plan × 100, rounded to 2 decimal places.
+- `streakDays`: consecutive **local** calendar days (`X-Timezone`) with ≥ 1 verse read, ending today or yesterday — a day without reading yet today does not break it.
 - `aheadBehindDays`: whole plan days ahead (+) or behind (−), using each day's real length. D = the number of plan days (from day 1) that the verses read in the plan fully cover; T = today's plan day number. Today's reading is open all day, so D = T − 1 or D = T is on track (0); D > T is D − T days ahead; D < T − 1 is (T − 1) − D days behind. null = no start date. Derived from `verse_reads` and the plan definition — never stored.
+
+---
+
+### GET /progress/daily-counts?days=N
+
+Verses read per local calendar day for the last N days (1–366), oldest first,
+zero-filled.
+
+```json
+{ "data": [ { "date": "2026-06-08", "count": 0 }, { "date": "2026-06-09", "count": 85 } ] }
+```
+
+---
+
+### POST /progress/reset
+
+Moves all of the user's reads to `archived_verse_reads` in one transaction.
+
+```json
+{ "data": { "archivedCount": 1500 } }
+```
+
+---
+
+### GET /progress/export
+
+The full reading history (paged past the 1,000-row PostgREST cap).
+
+```json
+{ "data": { "userId": "uuid", "exportedAt": "2026-06-15T12:00:00Z", "verseReads": [ { "verseId": 1, "readAt": "2026-01-01T07:00:00Z" } ] } }
+```
 
 ---
 
@@ -313,6 +362,29 @@ Creates a guest user and returns a guest token.
     "createdAt": "2026-03-28T10:00:00Z"
   }
 }
+```
+
+---
+
+### GET /auth/me
+
+The caller's profile. **auth:** Required.
+
+```json
+{ "data": { "id": "uuid", "planId": "uuid", "planStartDate": "2026-01-01" } }
+```
+
+`planId` is null until the user picks a plan (they follow the default plan).
+
+---
+
+### PATCH /users/me
+
+Sets `planId` and/or `planStartDate` (`YYYY-MM-DD`; `null` clears it).
+**auth:** Required. Neither field → 400 `NOTHING_TO_UPDATE`.
+
+```json
+{ "data": { "planId": "uuid", "planStartDate": "2026-01-01" } }
 ```
 
 ---
@@ -356,11 +428,14 @@ Verifies OTP and returns a session.
 }
 ```
 
+`token` is the 6–10 digit code from the email (the length is a Supabase Auth setting).
+
 **response 200:**
 ```json
 {
   "data": {
     "accessToken": "<supabase_jwt>",
+    "refreshToken": "<refresh_token>",
     "user": {
       "id": "uuid",
       "email": "user@example.com"
@@ -407,12 +482,7 @@ Migrates all verse_reads from a guest user to an authenticated user. Called imme
 }
 ```
 
-This case occurs when the authenticated user already has `verse_reads` rows (migration succeeded on another device). The frontend must treat `alreadyMigrated: true` as a success and proceed normally — never show an error to the user.
-
-**response 400 (token completely unknown or expired):**
-```json
-{ "error": { "code": "INVALID_GUEST_TOKEN", "message": "Unable to migrate. Please sign in fresh." } }
-```
+This case occurs when the guest token is no longer active — already migrated (e.g. from another device, or a retry after a lost response), archived, or unknown. The frontend treats `alreadyMigrated: true` as a success, clears the token and proceeds normally — never show an error to the user.
 
 ---
 
@@ -423,11 +493,17 @@ This case occurs when the authenticated user already has `verse_reads` rows (mig
 | BOOK_NOT_FOUND | 404 | USFM code not found in books table |
 | CHAPTER_NOT_FOUND | 404 | Chapter ID not found |
 | PLAN_DAY_NOT_FOUND | 404 | Day number not in plan |
+| PLAN_NOT_FOUND | 404 | No plan (or a plan without days) |
+| USER_NOT_FOUND | 404 | Profile row missing |
+| NOTHING_TO_UPDATE | 400 | `PATCH /users/me` without fields |
+| INVALID_REFERENCE | 400 | A verse id that does not exist |
+| OTP_SEND_FAILED | 400 | Supabase could not send the code |
+| GUEST_CREATE_FAILED | 409 | Guest could not be created |
 | INVALID_INPUT | 400 | Request body validation failure |
 | INVALID_EMAIL | 400 | Email format invalid |
 | INVALID_OTP | 401 | OTP expired or incorrect |
-| INVALID_GUEST_TOKEN | 400 | Guest token not found or already used |
-| UNAUTHORIZED | 401 | Missing or invalid Bearer token |
+| UNAUTHORIZED | 401 | Missing or invalid Bearer token, or an unknown / archived guest token |
+| *_FAILED | 500 | Database call failed (e.g. `SUMMARY_FAILED`, `AUTH_LOOKUP_FAILED`) |
 | INTERNAL_ERROR | 500 | Unexpected server error |
 
 ---
@@ -437,3 +513,4 @@ This case occurs when the authenticated user already has `verse_reads` rows (mig
 | version | date | notes |
 |---|---|---|
 | 1.0 | 2026-03-28 | Initial draft |
+| 1.1 | 2026-12-03 | Matches the API: plan day chapters, days summary, plan list, undo, daily counts, reset, export, `/auth/me`, `/users/me`, `X-Timezone`, default plan, `aheadBehindDays` |

@@ -49,7 +49,7 @@ lectio/
 │       │   ├── modals/             # VerseSelectorModal
 │       │   └── ui/                 # Button, ProgressBar, Text primitives
 │       ├── hooks/                  # useVerseRead, useContinueReading, usePlanDay
-│       └── lib/                    # api.ts, jwLink.ts, verseRange.ts, offlineQueue.ts
+│       └── lib/                    # api.ts, jwLink.ts, planDay.ts, offlineQueue.ts
 ├── packages/
 │   ├── types/                      # Shared domain interfaces + CSS design tokens
 │   └── tsconfig/                   # Shared TypeScript config
@@ -149,16 +149,25 @@ In the Supabase dashboard, go to **SQL Editor → New query**, paste the entire 
 ```
 apps/api/supabase/migrations/001_initial_schema.sql
 apps/api/supabase/migrations/002_integrity_and_performance.sql
+apps/api/supabase/migrations/003_permissions_time_zones_cleanup.sql
 ```
 
 `001` creates the tables and the `count_verses_read_in_range` function.
 `002` adds the SQL functions the API depends on (atomic reset and guest
 migration, plan summaries, streaks, daily counts), row-level security on
 `archived_verse_reads`, locks helper functions to `service_role`, and enables
-Realtime on `verse_reads`. `002` is idempotent, so re-running it is safe.
+Realtime on `verse_reads`.
+`003` makes streaks and daily counts safe for any time-zone value, removes
+write policies the API never uses (only the API writes), lets deleting a user
+also remove their archived reads, and adds `archive_inactive_guests()`.
+`002` and `003` are idempotent, so re-running them is safe.
 
-> Upgrading an existing database? Just run `002`. It also marks the default
-> plan and moves anyone on an empty plan back to it.
+> Upgrading an existing database? Run `002` (if not yet applied) and `003`.
+> `002` also marks the default plan and moves anyone on an empty plan back to it.
+
+> Guest clean-up: schedule `SELECT public.archive_inactive_guests('90 days');`
+> nightly (pg_cron or a Supabase scheduled function). It soft-deletes guests
+> with no reading for 90 days; their app starts a fresh guest.
 
 ---
 
@@ -287,7 +296,6 @@ The `:root` token injection happens in `apps/web/app/layout.tsx`. Check the brow
 | GET | `/api/progress/continue` | First unread verse in the user's plan |
 | GET | `/api/progress/summary` | Completion of the plan, days in a row, ahead/behind |
 | GET | `/api/progress/daily-counts?days=N` | Verses read per local day (N = 1–366) |
-| GET | `/api/progress/reads` | Read verse IDs within a given verse range |
 | POST | `/api/progress/reset` | Archive and clear all reading (atomic) |
 | GET | `/api/progress/export` | Full reading history as JSON |
 

@@ -106,11 +106,6 @@ export interface GuestUser {
   createdAt: string;
 }
 
-export interface VerseRange {
-  startVerseId: number;
-  endVerseId: number;
-}
-
 export interface OtpSendResult {
   sent: boolean;
 }

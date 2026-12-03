@@ -42,17 +42,17 @@ describe('buildPassageLabel', () => {
   const gen = { bookName: 'Genesis', bookUsfm: 'GEN' };
   it('single chapter', () => expect(buildPassageLabel({ ...gen, chapter: 1 }, { ...gen, chapter: 1 })).toBe('genesis 1'));
   it('chapter range', () => expect(buildPassageLabel({ ...gen, chapter: 1 }, { ...gen, chapter: 3 })).toBe('genesis 1–3'));
-  it('across books', () =>
-    expect(buildPassageLabel({ ...gen, chapter: 50 }, { bookName: 'Exodus', bookUsfm: 'EXO', chapter: 2 })).toBe(
-      'genesis 50 · exodus 2',
-    ));
+  it('across books reads as a range, so books in between are not hidden', () =>
+    expect(
+      buildPassageLabel({ bookName: '1 John', bookUsfm: '1JN', chapter: 5 }, { bookName: 'Jude', bookUsfm: 'JUD', chapter: 1 }),
+    ).toBe('1 john 5 – jude 1'));
 });
 
 describe('PlanService.getPlanDay', () => {
   it('returns every chapter of the day, across the book boundary, with read state', async () => {
     const { service } = await build({ from: tables(null), rpc: { plan_day_chapters: () => ({ data: CHAPTERS }) } });
     const day = await service.getPlanDay(PLAN, 3, USER, 'UTC');
-    expect(day.label).toBe('deuteronomy 34 · matthew 1');
+    expect(day.label).toBe('deuteronomy 34 – matthew 1');
     expect(day.chapters.map((c) => `${c.book} ${c.chapterNumber}`)).toEqual(['DEU 34', 'MAT 1']);
     expect(day.chapters[0]!.readVerseIds).toEqual([6]);
     expect(day.totalVerses).toBe(6);

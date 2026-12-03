@@ -25,7 +25,7 @@
  */
 import { useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { PlanDayChapter, PlanDayView, MeResult } from '@lectio/types';
 import { ApiError, getPlanToday, getPlanDay, getMe, updateUser } from '../../lib/api';
@@ -92,6 +92,7 @@ export function ReadPageClient() {
   const { hasPermanentFailure, isPersistent } = useSync();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const requestedDay = parseDay(searchParams?.get('day') ?? null);
 
   // ── User profile (plan + start date) ──────────────────────────────────────
@@ -368,7 +369,7 @@ export function ReadPageClient() {
             onDismiss={() => setShowNudge(false)}
             onSignIn={() => {
               setShowNudge(false);
-              window.location.href = '/login';
+              router.push('/login');
             }}
           />
         )}

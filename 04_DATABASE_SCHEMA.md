@@ -1,7 +1,7 @@
 # lectio — database schema
 
-**Version:** 1.0  
-**Last Updated:** 2026-03-28  
+**Version:** 1.2  
+**Last Updated:** 2026-12-03  
 **Database:** Supabase (Postgres 15)
 
 ---
@@ -94,9 +94,15 @@ CREATE TABLE public.plans (
   id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   name        TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  is_default  BOOLEAN NOT NULL DEFAULT false      -- added in 002; at most one true
 );
 ```
+
+**default plan (002):** exactly one plan with days is marked `is_default` (a
+partial unique index enforces at most one). Users with no `plan_id` follow it,
+via `default_plan_id()`. 002 also moves anyone on a plan without days back to
+the default.
 
 **seed data:**
 
@@ -143,7 +149,7 @@ CREATE TABLE public.users (
   plan_id          UUID REFERENCES public.plans(id),
   plan_start_date  DATE,                        -- day 1 of their plan
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-  archived_at      TIMESTAMPTZ                  -- soft delete on account deletion
+  archived_at      TIMESTAMPTZ                  -- soft delete (guest clean-up, migrated guests)
 );
 ```
 
@@ -173,8 +179,10 @@ CREATE INDEX verse_reads_verse_id_idx ON public.verse_reads (verse_id);
 **critical notes:**
 - **This is the single source of truth for all progress.**
 - `UNIQUE(user_id, verse_id)` — one record per user per verse. Upsert semantics: insert or ignore on conflict.
-- `read_at` is the server timestamp of first read. Not updated on re-mark. Not supplied by client.
+- `read_at` is the time of first read. Not updated on re-mark. The client may send the time a change was made offline; the API clamps it to the last 30 days and never the future.
+- Undo ("mark unread") deletes the rows (`POST /progress/verses/unmark`).
 - No plan day reference. No date target. No completion flag.
+- In the `supabase_realtime` publication (002), so other devices hear about new reads.
 
 ---
 
@@ -183,7 +191,7 @@ CREATE INDEX verse_reads_verse_id_idx ON public.verse_reads (verse_id);
 ```sql
 CREATE TABLE public.archived_verse_reads (
   id          UUID        PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id     UUID        NOT NULL REFERENCES public.users(id),
+  user_id     UUID        NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,  -- cascade since 003
   verse_id    INT         NOT NULL REFERENCES public.verses(id),
   read_at     TIMESTAMPTZ NOT NULL,
   archived_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -191,8 +199,9 @@ CREATE TABLE public.archived_verse_reads (
 ```
 
 **notes:**
-- When a user resets progress, their `verse_reads` rows are moved here, not deleted.
+- When a user resets progress, their `verse_reads` rows are moved here, not deleted (`reset_progress()`, one transaction).
 - Allows recovery if user resets by mistake (admin operation).
+- RLS on since 002: users can read only their own archived rows.
 
 ---
 
@@ -220,7 +229,29 @@ $$;
 
 **signature change (v1.1):** Parameters are now `p_start_global_order` and `p_end_global_order` (BIGINT) instead of verse IDs. Callers pass `plan_days.start_global_order` and `plan_days.end_global_order` directly — values that are stored on the row and require no subquery. The old signature fired two correlated subqueries per call to look up `global_order` from verse IDs; for the plan view (365 rows), that was 730 extra subqueries per render.
 
-**used by:** PlanService when computing per-day completion % in plan view. Call site: `count_verses_read_in_range(userId, planDay.startGlobalOrder, planDay.endGlobalOrder)`.
+**used by:** ProgressService (summary: verses read in the plan).
+
+### 4.2 functions added in 002 and 003
+
+All bulk work runs in SQL so nothing loads a user's whole history into Node
+(PostgREST caps queries at 1,000 rows). Every function is executable by
+`service_role` only.
+
+| function | purpose |
+|---|---|
+| `default_plan_id()` | the plan marked `is_default` |
+| `reset_progress(user)` | move all reads to `archived_verse_reads`, atomically; returns the count |
+| `migrate_guest(guest_token, user)` | move a guest's reads and plan settings to an account, archive the guest; idempotent |
+| `first_unread_verse(user, plan)` | the "continue" position |
+| `plan_days_summary(user, plan)` | per-day totals, reads and labels for the whole plan, in one query |
+| `plan_day_chapters(user, start, end)` | the chapters of one day, across book boundaries, with read verse ids |
+| `daily_read_counts(user, days, tz)` | verses read per **local** calendar day |
+| `reading_streak(user, tz)` | consecutive local days with a read, ending today or yesterday |
+| `safe_tz(tz)` (003) | the zone name if Postgres knows it, else `UTC`; offsets such as `+05:30` are refused (Postgres reads them with the opposite sign) |
+| `archive_inactive_guests(interval)` (003) | the guest clean-up job, §8 |
+
+`tz` is the reader's IANA zone from the `X-Timezone` header; the API refuses
+offsets with the same rule as `safe_tz`, so both sides agree on "today".
 
 ---
 
@@ -236,15 +267,20 @@ CREATE POLICY "verses are publicly readable"      ON public.verses      FOR SELE
 CREATE POLICY "plans are publicly readable"       ON public.plans       FOR SELECT USING (true);
 CREATE POLICY "plan_days are publicly readable"   ON public.plan_days   FOR SELECT USING (true);
 
--- users: own row only
+-- users: own row only (read)
 CREATE POLICY "users can view own record"    ON public.users FOR SELECT USING (auth.uid() = id);
-CREATE POLICY "users can update own record"  ON public.users FOR UPDATE  USING (auth.uid() = id);
 
--- verse_reads: own rows only
+-- verse_reads: own rows only (read — Realtime needs it)
 CREATE POLICY "users can read own reads"    ON public.verse_reads FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "users can insert own reads"  ON public.verse_reads FOR INSERT WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "users can delete own reads"  ON public.verse_reads FOR DELETE USING (auth.uid() = user_id);
+
+-- archived_verse_reads: own rows only (read, 002)
+CREATE POLICY "users can read own archived reads" ON public.archived_verse_reads FOR SELECT USING (auth.uid() = user_id);
 ```
+
+**Only the API writes.** It uses the service role, which bypasses RLS. 003
+dropped the write policies from 001 (users UPDATE, verse_reads INSERT and
+DELETE): with the public key they let a signed-in user edit their own row
+(`archived_at`, `email`) or insert back-dated reads.
 
 ---
 
@@ -278,26 +314,20 @@ The seed script asserts `verse count = 31,102` and fails fast if the assertion f
 
 Guest users accumulate indefinitely in the `users` table with their `verse_reads`. Without a cleanup policy, abandoned guest rows become dead weight over time.
 
-**TTL policy:**
+**TTL policy** — implemented by `archive_inactive_guests(interval)` (003):
 
 ```sql
--- Soft-delete guest users with no verse_read activity for 90 days.
--- Run as a scheduled job (e.g., nightly pg_cron or Supabase scheduled function).
-UPDATE public.users
-SET archived_at = now()
-WHERE guest_token IS NOT NULL
-  AND archived_at IS NULL
-  AND id NOT IN (
-    SELECT DISTINCT user_id
-    FROM public.verse_reads
-    WHERE read_at > now() - INTERVAL '90 days'
-  );
+-- Soft-delete guests created before the window with no reads inside it.
+-- Schedule it (e.g. nightly pg_cron or a Supabase scheduled function):
+SELECT public.archive_inactive_guests('90 days');   -- returns how many
 ```
 
 **notes:**
 
 - Only affects rows where `guest_token IS NOT NULL` (guest users only; authenticated users are never cleaned up this way).
+- Guests created inside the window are never archived, even with no reads yet.
 - `archived_at` is a soft delete — rows remain for potential recovery.
+- An archived guest's token gets 401; the web app then starts a fresh guest.
 - `verse_reads` for archived guests are retained (CASCADE is on `ON DELETE CASCADE`, but soft-delete does not trigger it).
 - 90-day window is a product decision. It means a guest who reads once and never returns is cleaned up after 3 months.
 - This job does **not** run during MVP development. It is defined here so it is not forgotten at production launch.
@@ -309,3 +339,5 @@ WHERE guest_token IS NOT NULL
 | version | date | notes |
 |---|---|---|
 | 1.0 | 2026-03-28 | Initial draft |
+| 1.1 | — | Migration 002: default plan, SQL functions, RLS on archived reads, Realtime |
+| 1.2 | 2026-12-03 | Migration 003: `safe_tz`, write policies dropped, archived reads cascade, guest clean-up |

@@ -30,7 +30,7 @@ Tests in Lectio exist to:
 
 | layer | target |
 |---|---|
-| `verseRange.ts` | 100% branch coverage — no exceptions |
+| `planDay.ts` | 100% branch coverage |
 | `jwLink.ts` | 100% branch coverage |
 | NestJS services | ≥ 90% line coverage |
 | React hooks | ≥ 80% line coverage |
@@ -39,9 +39,12 @@ Tests in Lectio exist to:
 
 ---
 
-## 4. unit tests — verseRange.ts
+## 4. unit tests — verseRange.ts (removed)
 
-This is the most critical utility in the codebase. All **6 functions** must have 100% branch coverage: `mergeRanges`, `countVersesInRanges`, `isVerseInRanges`, `firstUnreadInRange`, `rangeCompletionRatio`, `subtractRanges`. The P1-F10 requirement list previously named only 4 — the canonical list is the 6 listed here.
+> `verseRange.ts` was removed in ISSUE-005: plan days now ship their verse ids
+> and read state from the API, so nothing used it. Kept for history only.
+
+This was the most critical utility in the codebase. All **6 functions** must have 100% branch coverage: `mergeRanges`, `countVersesInRanges`, `isVerseInRanges`, `firstUnreadInRange`, `rangeCompletionRatio`, `subtractRanges`. The P1-F10 requirement list previously named only 4 — the canonical list is the 6 listed here.
 
 ### mergeRanges
 
@@ -377,7 +380,7 @@ pnpm test --coverage
 pnpm e2e
 
 # single file
-pnpm test apps/web/__tests__/verseRange.test.ts
+pnpm test apps/web/__tests__/planDay.test.ts
 ```
 
 ---

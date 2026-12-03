@@ -50,18 +50,6 @@ export class DailyCountsQueryDto {
   days!: number;
 }
 
-export class ReadsInRangeQueryDto {
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  startVerseId!: number;
-
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  endVerseId!: number;
-}
-
 export interface MarkVersesReadResponseDto {
   inserted: number;
   alreadyRead: number;

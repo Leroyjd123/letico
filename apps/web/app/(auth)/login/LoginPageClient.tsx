@@ -3,7 +3,7 @@
  * LoginPageClient.tsx — 2-step OTP sign-in flow.
  *
  * Step 1: email → POST /api/auth/otp/send
- * Step 2: 6-digit code → POST /api/auth/otp/verify
+ * Step 2: 6–10 digit code → POST /api/auth/otp/verify ("send a new code" resends)
  *         → supabase.auth.setSession (triggers useAuth onAuthStateChange)
  *         → if localStorage guest token: POST /api/auth/migrate → clear token
  *         → navigate to /read
@@ -23,6 +23,11 @@ type Step = 'email' | 'code';
 
 // Shown when the browser blocks site storage: a session can't be kept, so
 // sign-in can't work (reading as a guest still does).
+// Supabase Auth sends 6-digit codes by default; the length is a project
+// setting (up to 10), so accept any of them.
+const MIN_CODE_LENGTH = 6;
+const MAX_CODE_LENGTH = 10;
+
 const STORAGE_BLOCKED =
   "sign-in needs this site's storage — allow cookies for lectio, then try again";
 
@@ -31,37 +36,50 @@ export function LoginPageClient() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
 
-  // ── Step 1: send OTP ──────────────────────────────────────────────────────
-  async function handleSendCode(e: React.FormEvent) {
-    e.preventDefault();
+  // ── Step 1: send OTP (also "send a new code" on step 2) ───────────────────
+  async function sendCode(isResend: boolean) {
     setError(null);
+    setNotice(null);
     if (!getBrowserSupabaseClient()) {
       setError(STORAGE_BLOCKED);
       return;
     }
     setIsLoading(true);
-    logger.action('otp:send');
+    logger.action(isResend ? 'otp:resend' : 'otp:send');
     try {
       await sendOtp(email.trim());
       setStep('code');
+      setCode('');
+      if (isResend) setNotice('a new code is on its way');
       logger.action('otp:send:success');
       setTimeout(() => codeRef.current?.focus(), 50);
     } catch (err) {
       logger.error('otp:send:failed', err);
-      setError("couldn't send a code to that address — check the email and try again");
+      setError(
+        isResend
+          ? "couldn't send a new code just now — wait a minute and try again"
+          : "couldn't send a code to that address — check the email and try again",
+      );
     } finally {
       setIsLoading(false);
     }
+  }
+
+  function handleSendCode(e: React.FormEvent) {
+    e.preventDefault();
+    void sendCode(false);
   }
 
   // ── Step 2: verify OTP + migrate guest ────────────────────────────────────
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     // Checked before verifying so the code isn't used up for nothing.
     const supabase = getBrowserSupabaseClient();
     if (!supabase) {
@@ -108,6 +126,18 @@ export function LoginPageClient() {
   }
 
   // ── Shared styles ─────────────────────────────────────────────────────────
+  const linkBtnStyle: React.CSSProperties = {
+    fontFamily: 'var(--font-headline)',
+    fontSize: '0.875rem',
+    color: 'var(--color-text-muted)',
+    background: 'none',
+    border: 'none',
+    cursor: 'pointer',
+    textTransform: 'lowercase',
+    padding: 0,
+    textAlign: 'left',
+  };
+
   const inputStyle: React.CSSProperties = {
     width: '100%',
     padding: 'var(--space-3) var(--space-4)',
@@ -172,14 +202,14 @@ export function LoginPageClient() {
         >
           {step === 'email'
             ? "we'll send a sign-in code to your email"
-            : 'we sent a 6-digit code to ' + email}
+            : 'we sent a sign-in code to ' + email}
         </p>
       </div>
 
       {/* Step 1: email form */}
       {step === 'email' && (
         <form
-          onSubmit={(e) => { void handleSendCode(e); }}
+          onSubmit={handleSendCode}
           style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}
         >
           <input
@@ -215,38 +245,40 @@ export function LoginPageClient() {
             type="text"
             inputMode="numeric"
             value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            placeholder="6-digit code"
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, MAX_CODE_LENGTH))}
+            placeholder="code from your email"
+            aria-label="sign-in code"
             required
             autoComplete="one-time-code"
             style={{ ...inputStyle, letterSpacing: '0.25em', textAlign: 'center', fontSize: '1.25rem' }}
           />
           <button
             type="submit"
-            disabled={isLoading || code.trim().length < 6}
+            disabled={isLoading || code.trim().length < MIN_CODE_LENGTH}
             style={primaryBtnStyle}
           >
             {isLoading ? 'verifying\u2026' : 'verify'}
           </button>
-          {error && (
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.875rem', color: 'var(--color-text-muted)', margin: 0 }}>
-              {error}
+          {(error ?? notice) && (
+            <p
+              role="status"
+              style={{ fontFamily: 'var(--font-body)', fontSize: '0.875rem', color: 'var(--color-text-muted)', margin: 0 }}
+            >
+              {error ?? notice}
             </p>
           )}
           <button
             type="button"
-            onClick={() => { setStep('email'); setCode(''); setError(null); }}
-            style={{
-              fontFamily: 'var(--font-headline)',
-              fontSize: '0.875rem',
-              color: 'var(--color-text-muted)',
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              textTransform: 'lowercase',
-              padding: 0,
-              textAlign: 'left',
-            }}
+            onClick={() => { void sendCode(true); }}
+            disabled={isLoading}
+            style={linkBtnStyle}
+          >
+            send a new code
+          </button>
+          <button
+            type="button"
+            onClick={() => { setStep('email'); setCode(''); setError(null); setNotice(null); }}
+            style={linkBtnStyle}
           >
             use a different email
           </button>

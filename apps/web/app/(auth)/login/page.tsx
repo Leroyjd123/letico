@@ -3,7 +3,7 @@
  *
  * Two-step OTP flow:
  *   Step 1: Enter email → POST /api/auth/otp/send
- *   Step 2: Enter 6-digit code → POST /api/auth/otp/verify → set session → migrate guest → /read
+ *   Step 2: Enter the 6–10 digit code → POST /api/auth/otp/verify → set session → migrate guest → /read
  */
 import type { Metadata } from 'next';
 import { LoginPageClient } from './LoginPageClient';

@@ -85,7 +85,7 @@ lectio/
 │   │   │   ├── api.types.ts        # frontend DTOs
 │   │   │   ├── supabase.ts         # browser client factory
 │   │   │   ├── queryClient.ts      # React Query config
-│   │   │   ├── verseRange.ts       # pure range utilities
+│   │   │   ├── planDay.ts          # pure plan-day helpers (apply reads, pending changes)
 │   │   │   └── jwLink.ts           # jw.org URL builder
 │   │   ├── stories/                # Storybook
 │   │   └── __tests__/

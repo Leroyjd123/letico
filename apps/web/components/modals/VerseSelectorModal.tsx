@@ -9,6 +9,8 @@
  * Entry: opacity 0 + scale(0.96) → opacity 1 + scale(1), 280ms.
  * Exit: opacity 1 → opacity 0, 200ms.
  * Overlay: var(--modal-overlay-bg) with backdrop-filter blur(12px).
+ * While open the page behind doesn't scroll; on close, focus goes back to
+ * whatever opened it (the chapter tile).
  */
 import {
   useState,
@@ -63,6 +65,18 @@ export function VerseSelectorModal({
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [isOpen, onClose]);
+
+  // Lock the page scroll while open; give focus back to the opener on close.
+  useEffect(() => {
+    if (!isOpen) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [isOpen]);
 
   // Reset range when modal opens for a new chapter
   useEffect(() => {

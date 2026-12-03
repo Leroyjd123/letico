@@ -27,6 +27,20 @@ describe('VerseSelectorModal', () => {
     jest.useRealTimers();
   });
 
+  it('stops the page scrolling while open and gives focus back to the opener on close', () => {
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+
+    const { rerender } = render(<VerseSelectorModal {...baseProps} />);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    rerender(<VerseSelectorModal {...baseProps} isOpen={false} />);
+    expect(document.body.style.overflow).toBe('');
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
   it('closes when Escape is pressed', () => {
     render(<VerseSelectorModal {...baseProps} />);
 

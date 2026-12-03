@@ -10,9 +10,6 @@
  * Every request carries X-Timezone so the API computes "today" locally.
  */
 import type {
-  Book,
-  Chapter,
-  Verse,
   PlanDayView,
   PlanDaySummary,
   VerseReadResult,
@@ -135,28 +132,6 @@ async function request<T>(
   }
 
   return res.json() as Promise<T>;
-}
-
-// ── Bible endpoints (no auth required) ───────────────────────────────────────
-
-export async function getBooks(): Promise<Book[]> {
-  const res = await request<{ data: Book[] }>('/bible/books');
-  return res.data;
-}
-
-export async function getBook(usfmCode: string): Promise<Book> {
-  const res = await request<{ data: Book }>(`/bible/books/${usfmCode}`);
-  return res.data;
-}
-
-export async function getChapters(usfmCode: string): Promise<Chapter[]> {
-  const res = await request<{ data: Chapter[] }>(`/bible/books/${usfmCode}/chapters`);
-  return res.data;
-}
-
-export async function getVerses(chapterId: number): Promise<Verse[]> {
-  const res = await request<{ data: Verse[] }>(`/bible/chapters/${chapterId}/verses`);
-  return res.data;
 }
 
 // ── Plan endpoints (auth required) ───────────────────────────────────────────

@@ -228,40 +228,4 @@ export class ProgressService {
 
     return { userId, exportedAt: new Date().toISOString(), verseReads };
   }
-
-  /**
-   * Read verse ids for a user within startVerseId..endVerseId (inclusive, by
-   * global_order). Ranges are capped well below the 1,000-row limit.
-   */
-  async getReadVerseIdsInRange(
-    userId: string,
-    startVerseId: number,
-    endVerseId: number,
-  ): Promise<number[]> {
-    const db = this.supabase.getClient();
-
-    const { data: bounds, error: boundsError } = await db
-      .from('verses')
-      .select('id, global_order')
-      .in('id', [startVerseId, endVerseId]);
-    if (boundsError) dbError('READS_LOOKUP_FAILED', boundsError);
-
-    const byId = new Map(
-      ((bounds ?? []) as { id: number; global_order: number }[]).map((v) => [v.id, v.global_order]),
-    );
-    const minOrder = byId.get(startVerseId);
-    const maxOrder = byId.get(endVerseId);
-    if (minOrder === undefined || maxOrder === undefined || maxOrder < minOrder) return [];
-    const upper = Math.min(maxOrder, minOrder + 999);
-
-    const { data, error } = await db
-      .from('verse_reads')
-      .select('verse_id, verses!inner(global_order)')
-      .eq('user_id', userId)
-      .gte('verses.global_order', minOrder)
-      .lte('verses.global_order', upper);
-    if (error) dbError('READS_LOOKUP_FAILED', error);
-
-    return ((data ?? []) as Array<{ verse_id: number }>).map((r) => r.verse_id);
-  }
 }
