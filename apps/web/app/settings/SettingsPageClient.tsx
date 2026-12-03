@@ -28,6 +28,7 @@ import {
   exportProgress,
 } from '../../lib/api';
 import { useTheme } from '../../hooks/useTheme';
+import { PageHeader } from '../../components/layout/PageHeader';
 import { queryKeys } from '../../lib/queryKeys';
 import { clearGuestToken } from '../../lib/authStorage';
 import { logger } from '../../lib/logger';
@@ -43,7 +44,7 @@ const sectionHeadingStyle: React.CSSProperties = {
   color: 'var(--color-text-muted)',
   textTransform: 'uppercase',
   letterSpacing: '0.08em',
-  padding: '0 var(--space-5) var(--space-2)',
+  padding: '0 0 var(--space-2)',
   margin: 0,
 };
 
@@ -51,7 +52,8 @@ const rowStyle: React.CSSProperties = {
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
-  padding: 'var(--space-4) var(--space-5)',
+  minHeight: '3.5rem',
+  padding: 'var(--space-3) 0',
   borderBottom: '1px solid var(--color-outline)',
 };
 
@@ -226,31 +228,11 @@ export function SettingsPageClient() {
   const themes: Theme[] = ['light', 'dark', 'sepia'];
 
   return (
-    <div style={{ maxWidth: '36rem', margin: '0 auto' }}>
-
-      {/* Page header */}
-      <div
-        style={{
-          padding: 'var(--space-6) var(--space-6) var(--space-4)',
-          borderBottom: '1px solid var(--color-outline)',
-        }}
-      >
-        <h1
-          style={{
-            fontFamily: 'var(--font-headline)',
-            fontSize: '1.25rem',
-            fontWeight: 600,
-            color: 'var(--color-text-primary)',
-            textTransform: 'lowercase',
-            margin: 0,
-          }}
-        >
-          settings
-        </h1>
-      </div>
+    <div className="page">
+      <PageHeader title="settings" />
 
       {/* ── Account ────────────────────────────────────────────────────────── */}
-      <section style={{ marginTop: 'var(--space-6)' }}>
+      <section>
         <p style={sectionHeadingStyle}>account</p>
 
         {isProvisioning && (
@@ -312,7 +294,7 @@ export function SettingsPageClient() {
         {/* Plan selector */}
         <div
           style={{
-            padding: 'var(--space-3) var(--space-5)',
+            padding: 'var(--space-3) 0',
             borderBottom: '1px solid var(--color-outline)',
           }}
         >
@@ -425,7 +407,7 @@ export function SettingsPageClient() {
       </section>
 
       {updateUserMutation.isError && (
-        <p role="status" style={{ ...mutedStyle, fontSize: '0.8125rem', padding: '0 var(--space-6)' }}>
+        <p role="status" style={{ ...mutedStyle, fontSize: '0.8125rem', padding: 'var(--space-2) 0 0' }}>
           that change didn&apos;t save — try again
         </p>
       )}

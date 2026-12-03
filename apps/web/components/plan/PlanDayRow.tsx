@@ -35,7 +35,7 @@ export function PlanDayRow({
     display: 'flex',
     alignItems: 'center',
     gap: 'var(--space-4)',
-    padding: 'var(--space-4) var(--space-5)',
+    padding: 'var(--space-4) var(--space-3)',
     minHeight: '44px',
     cursor: 'pointer',
     backgroundColor: isToday ? 'var(--color-bg-elevated)' : 'transparent',

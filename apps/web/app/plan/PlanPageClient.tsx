@@ -21,6 +21,7 @@ import { getMe, getPlanDaysSummary, listPlans } from '../../lib/api';
 import { queryKeys } from '../../lib/queryKeys';
 import { PlanDayRow } from '../../components/plan/PlanDayRow';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/layout/PageHeader';
 import { RetryButton } from '../../components/ui/RetryButton';
 
 export function PlanPageClient() {
@@ -78,45 +79,16 @@ export function PlanPageClient() {
   const isLoading = !isError && (daysLoading || !me);
 
   return (
-    <div style={{ maxWidth: '36rem', margin: '0 auto', paddingBottom: 'var(--space-16)' }}>
-      {/* Sticky page header */}
-      <div
-        style={{
-          padding: 'var(--space-6) var(--space-6) var(--space-4)',
-          position: 'sticky',
-          top: 0,
-          backgroundColor: 'var(--color-bg-page)',
-          zIndex: 10,
-        }}
-      >
-        <h1
-          style={{
-            fontFamily: 'var(--font-headline)',
-            fontSize: '1.25rem',
-            fontWeight: 600,
-            color: 'var(--color-text-primary)',
-            textTransform: 'lowercase',
-            margin: 0,
-          }}
-        >
-          reading plan
-        </h1>
-        <p
-          style={{
-            fontFamily: 'var(--font-headline)',
-            fontSize: '0.8125rem',
-            color: 'var(--color-text-muted)',
-            textTransform: 'lowercase',
-            margin: 'var(--space-1) 0 0',
-          }}
-        >
-          {plan ? `${plan.name} · ${plan.totalDays} days` : '\u00a0'}
-        </p>
-      </div>
+    <div className="page">
+      <PageHeader
+        title="reading plan"
+        subtitle={plan ? `${plan.name} · ${plan.totalDays} days` : '\u00a0'}
+        sticky
+      />
 
       {/* Loading skeletons */}
       {isLoading && (
-        <div style={{ padding: 'var(--space-4) var(--space-5)', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
           <style>{`@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }`}</style>
           {Array.from({ length: 12 }, (_, i) => (
             <div
@@ -135,7 +107,7 @@ export function PlanPageClient() {
 
       {/* 365-day list */}
       {!isLoading && days && days.length > 0 && (
-        <div style={{ padding: 'var(--space-3) var(--space-2)' }}>
+        <div style={{ margin: '0 calc(-1 * var(--space-3))' }}>
           {days.map((day) => (
             <div key={day.dayNumber} ref={day.isToday ? todayRowRef : null}>
               <PlanDayRow

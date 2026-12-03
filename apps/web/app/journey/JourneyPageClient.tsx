@@ -17,6 +17,7 @@ import { getProgressSummary, getDailyCounts } from '../../lib/api';
 import { StatusCard } from '../../components/analytics/StatusCard';
 import { StatCard } from '../../components/analytics/StatCard';
 import { ProgressGraph } from '../../components/analytics/ProgressGraph';
+import { PageHeader } from '../../components/layout/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { RetryButton } from '../../components/ui/RetryButton';
 
@@ -52,50 +53,13 @@ export function JourneyPageClient() {
   const hasRecentActivity = dailyCounts && dailyCounts.some((d) => d.count > 0);
 
   return (
-    <div style={{ maxWidth: '36rem', margin: '0 auto' }}>
-      {/* Sticky page header */}
-      <div
-        style={{
-          padding: 'var(--space-6) var(--space-6) var(--space-5)',
-          position: 'sticky',
-          top: 0,
-          backgroundColor: 'var(--color-bg-page)',
-          zIndex: 10,
-          borderBottom: '1px solid var(--color-state-border)',
-        }}
-      >
-        <h1
-          style={{
-            fontFamily: 'var(--font-headline)',
-            fontSize: '1.75rem',
-            fontWeight: 300,
-            color: 'var(--color-text-primary)',
-            textTransform: 'lowercase',
-            margin: 0,
-            letterSpacing: '-0.01em',
-          }}
-        >
-          your journey
-        </h1>
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: '0.8125rem',
-            color: 'var(--color-text-muted)',
-            textTransform: 'lowercase',
-            marginTop: 'var(--space-1)',
-            letterSpacing: '0.02em',
-          }}
-        >
-          mapping the quiet evolution of your reading
-        </p>
-      </div>
+    <div className="page">
+      <PageHeader title="your journey" subtitle="mapping the quiet evolution of your reading" />
 
       {/* Loading skeleton */}
       {isLoading && (
         <div
           style={{
-            padding: 'var(--space-6)',
             display: 'flex',
             flexDirection: 'column',
             gap: 'var(--space-4)',
@@ -155,7 +119,6 @@ export function JourneyPageClient() {
       {!isLoading && summary && (
         <div
           style={{
-            padding: 'var(--space-6)',
             display: 'flex',
             flexDirection: 'column',
             gap: 'var(--space-5)',

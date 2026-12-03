@@ -266,3 +266,22 @@ html[data-theme='sepia'] {
   --chapter-hover-overlay: rgba(77, 90, 36, 0.08);
   --read-hover-overlay: rgba(42, 38, 32, 0.14);
 }
+
+/* ─── Page column ───────────────────────────────────────────────────────────── */
+/* Every screen sits in this column: one width, one side margin. */
+:root {
+  --page-gutter: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --page-gutter: 1.5rem;
+  }
+}
+
+.page {
+  width: 100%;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 0 var(--page-gutter) var(--space-12);
+}

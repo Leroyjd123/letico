@@ -324,10 +324,9 @@ export function ReadPageClient() {
       )}
 
       <div
+        className="page"
         style={{
-          maxWidth: '36rem',
-          margin: '0 auto',
-          padding: 'var(--space-6)',
+          paddingTop: 'var(--space-8)',
           // leave room for the continue pill above the bottom nav
           paddingBottom: 'calc(var(--space-6) + 4rem)',
           display: 'flex',

@@ -13,6 +13,8 @@
  */
 import { useState, useRef } from 'react';
 import Link from 'next/link';
+import { PageHeader } from '../../../components/layout/PageHeader';
+import { Button } from '../../../components/ui/Button';
 import { sendOtp, verifyOtp, migrateGuest } from '../../../lib/api';
 import type { AuthContext } from '../../../lib/api';
 import { getBrowserSupabaseClient } from '../../../lib/supabase';
@@ -144,160 +146,113 @@ export function LoginPageClient() {
     fontFamily: 'var(--font-body)',
     fontSize: '1rem',
     color: 'var(--color-text-primary)',
-    backgroundColor: 'var(--color-bg-surface)',
+    backgroundColor: 'var(--color-bg-elevated)',
     border: '1px solid var(--color-outline)',
-    borderRadius: 'var(--radius-md)',
-    outline: 'none',
+    borderRadius: 'var(--radius-lg)',
     boxSizing: 'border-box',
   };
 
-  const primaryBtnStyle: React.CSSProperties = {
-    width: '100%',
-    padding: 'var(--space-3) var(--space-4)',
-    fontFamily: 'var(--font-headline)',
-    fontSize: '1rem',
-    fontWeight: 500,
-    color: 'var(--color-bg-page)',
-    backgroundColor: 'var(--color-primary)',
-    border: 'none',
-    borderRadius: 'var(--radius-md)',
-    cursor: isLoading ? 'wait' : 'pointer',
-    textTransform: 'lowercase' as const,
-    opacity: isLoading ? 0.7 : 1,
-  };
-
   return (
-    <div
-      style={{
-        maxWidth: '24rem',
-        margin: '0 auto',
-        padding: 'var(--space-12) var(--space-6)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--space-8)',
-      }}
-    >
-      {/* Header */}
-      <div>
-        <h1
+    <div className="page">
+      <PageHeader
+        title={step === 'email' ? 'sign in' : 'enter your code'}
+        subtitle={step === 'email' ? "we'll email you a sign-in code" : 'we sent a sign-in code to ' + email}
+      />
+      <div style={{ maxWidth: '24rem', display: 'flex', flexDirection: 'column', gap: 'var(--space-8)' }}>
+        {/* Step 1: email form */}
+        {step === 'email' && (
+          <form
+            onSubmit={handleSendCode}
+            style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}
+          >
+            <input
+              ref={emailRef}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="your@email.com"
+              required
+              autoFocus
+              autoComplete="email"
+              style={inputStyle}
+            />
+            <Button type="submit" variant="primary" fullWidth disabled={isLoading || !email.trim()}>
+              {isLoading ? 'sending\u2026' : 'send code'}
+            </Button>
+            {error && (
+              <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.875rem', color: 'var(--color-text-muted)', margin: 0 }}>
+                {error}
+              </p>
+            )}
+          </form>
+        )}
+
+        {/* Step 2: OTP form */}
+        {step === 'code' && (
+          <form
+            onSubmit={(e) => { void handleVerify(e); }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}
+          >
+            <input
+              ref={codeRef}
+              type="text"
+              inputMode="numeric"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, MAX_CODE_LENGTH))}
+              placeholder="code from your email"
+              aria-label="sign-in code"
+              required
+              autoComplete="one-time-code"
+              style={{ ...inputStyle, letterSpacing: '0.25em', textAlign: 'center', fontSize: '1.25rem' }}
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              fullWidth
+              disabled={isLoading || code.trim().length < MIN_CODE_LENGTH}
+            >
+              {isLoading ? 'verifying\u2026' : 'verify'}
+            </Button>
+            {(error ?? notice) && (
+              <p
+                role="status"
+                style={{ fontFamily: 'var(--font-body)', fontSize: '0.875rem', color: 'var(--color-text-muted)', margin: 0 }}
+              >
+                {error ?? notice}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => { void sendCode(true); }}
+              disabled={isLoading}
+              style={linkBtnStyle}
+            >
+              send a new code
+            </button>
+            <button
+              type="button"
+              onClick={() => { setStep('email'); setCode(''); setError(null); setNotice(null); }}
+              style={linkBtnStyle}
+            >
+              use a different email
+            </button>
+          </form>
+        )}
+
+        {/* Back to reading link */}
+        <Link
+          href="/read"
           style={{
             fontFamily: 'var(--font-headline)',
-            fontSize: '1.5rem',
-            fontWeight: 600,
-            color: 'var(--color-text-primary)',
-            textTransform: 'lowercase',
-            margin: '0 0 var(--space-2)',
-          }}
-        >
-          {step === 'email' ? 'sign in' : 'enter your code'}
-        </h1>
-        <p
-          style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: '0.9375rem',
+            fontSize: '0.875rem',
             color: 'var(--color-text-muted)',
-            margin: 0,
-            lineHeight: 1.5,
+            textDecoration: 'none',
+            textTransform: 'lowercase',
           }}
         >
-          {step === 'email'
-            ? "we'll send a sign-in code to your email"
-            : 'we sent a sign-in code to ' + email}
-        </p>
+          continue without signing in
+        </Link>
       </div>
-
-      {/* Step 1: email form */}
-      {step === 'email' && (
-        <form
-          onSubmit={handleSendCode}
-          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}
-        >
-          <input
-            ref={emailRef}
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="your@email.com"
-            required
-            autoFocus
-            autoComplete="email"
-            style={inputStyle}
-          />
-          <button type="submit" disabled={isLoading || !email.trim()} style={primaryBtnStyle}>
-            {isLoading ? 'sending\u2026' : 'send code'}
-          </button>
-          {error && (
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: '0.875rem', color: 'var(--color-text-muted)', margin: 0 }}>
-              {error}
-            </p>
-          )}
-        </form>
-      )}
-
-      {/* Step 2: OTP form */}
-      {step === 'code' && (
-        <form
-          onSubmit={(e) => { void handleVerify(e); }}
-          style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}
-        >
-          <input
-            ref={codeRef}
-            type="text"
-            inputMode="numeric"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, MAX_CODE_LENGTH))}
-            placeholder="code from your email"
-            aria-label="sign-in code"
-            required
-            autoComplete="one-time-code"
-            style={{ ...inputStyle, letterSpacing: '0.25em', textAlign: 'center', fontSize: '1.25rem' }}
-          />
-          <button
-            type="submit"
-            disabled={isLoading || code.trim().length < MIN_CODE_LENGTH}
-            style={primaryBtnStyle}
-          >
-            {isLoading ? 'verifying\u2026' : 'verify'}
-          </button>
-          {(error ?? notice) && (
-            <p
-              role="status"
-              style={{ fontFamily: 'var(--font-body)', fontSize: '0.875rem', color: 'var(--color-text-muted)', margin: 0 }}
-            >
-              {error ?? notice}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={() => { void sendCode(true); }}
-            disabled={isLoading}
-            style={linkBtnStyle}
-          >
-            send a new code
-          </button>
-          <button
-            type="button"
-            onClick={() => { setStep('email'); setCode(''); setError(null); setNotice(null); }}
-            style={linkBtnStyle}
-          >
-            use a different email
-          </button>
-        </form>
-      )}
-
-      {/* Back to reading link */}
-      <Link
-        href="/read"
-        style={{
-          fontFamily: 'var(--font-headline)',
-          fontSize: '0.875rem',
-          color: 'var(--color-text-muted)',
-          textDecoration: 'none',
-          textTransform: 'lowercase',
-        }}
-      >
-        continue without signing in
-      </Link>
     </div>
   );
 }
