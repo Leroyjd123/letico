@@ -47,6 +47,9 @@ async function bootstrap() {
       'X-Guest-Token',
       'X-Timezone',
     ],
+    // Let browsers reuse a preflight answer for 2 h (Chromium's maximum)
+    // instead of asking again before nearly every request.
+    maxAge: 7200,
   });
 
   const port = parseInt(process.env['PORT'] ?? '4000', 10);

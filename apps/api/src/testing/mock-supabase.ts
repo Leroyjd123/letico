@@ -71,6 +71,7 @@ export function mockSupabase(opts: {
       signInWithOtp: jest.fn(),
       verifyOtp: jest.fn(),
       getUser: jest.fn(),
+      getClaims: jest.fn(),
     },
   };
 

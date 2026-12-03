@@ -31,7 +31,8 @@ export class PlanService {
   async getPlanToday(userId: string, timeZone: string): Promise<PlanDayViewDto> {
     const plan = await resolveUserPlan(this.supabase.getClient(), userId);
     const today = todayDayNumber(plan.planStartDate, timeZone, plan.totalDays);
-    return this.buildPlanDayView(userId, plan.planId, today, plan.totalDays, today);
+    const row = await this.getPlanDayRow(plan.planId, today);
+    return this.buildPlanDayView(userId, row, plan.totalDays, today);
   }
 
   async getPlanDay(
@@ -41,12 +42,16 @@ export class PlanService {
     timeZone: string,
   ): Promise<PlanDayViewDto> {
     const db = this.supabase.getClient();
-    const plan = await resolveUserPlan(db, userId);
+    // The day itself doesn't depend on the user: fetch both at once.
+    const [plan, row] = await Promise.all([
+      resolveUserPlan(db, userId),
+      this.getPlanDayRow(planId, dayNumber),
+    ]);
     // Offsets are only meaningful against the user's own plan schedule.
     const totalDays = plan.planId === planId ? plan.totalDays : await getPlanTotalDays(db, planId);
     const today =
       plan.planId === planId ? todayDayNumber(plan.planStartDate, timeZone, totalDays) : 1;
-    return this.buildPlanDayView(userId, planId, dayNumber, totalDays, today);
+    return this.buildPlanDayView(userId, row, totalDays, today);
   }
 
   /** Completion % for every day of a plan, computed in a single SQL query. */
@@ -114,28 +119,31 @@ export class PlanService {
 
   // ── Private helpers ───────────────────────────────────────────────────────
 
-  private async buildPlanDayView(
-    userId: string,
-    planId: string,
-    dayNumber: number,
-    totalDays: number,
-    todayNumber: number,
-  ): Promise<PlanDayViewDto> {
-    const db = this.supabase.getClient();
-
-    const { data: planDayRow, error } = await db
+  private async getPlanDayRow(planId: string, dayNumber: number): Promise<PlanDayRow> {
+    const { data, error } = await this.supabase
+      .getClient()
       .from('plan_days')
       .select('id, plan_id, day_number, start_verse_id, end_verse_id, start_global_order, end_global_order')
       .eq('plan_id', planId)
       .eq('day_number', dayNumber)
       .maybeSingle();
     if (error) dbError('PLAN_DAY_LOOKUP_FAILED', error);
-    if (!planDayRow) {
+    if (!data) {
       throw new NotFoundException({
         error: { code: 'PLAN_DAY_NOT_FOUND', message: `Plan day ${dayNumber} not found` },
       });
     }
-    const row = planDayRow as PlanDayRow;
+    return data as PlanDayRow;
+  }
+
+  private async buildPlanDayView(
+    userId: string,
+    row: PlanDayRow,
+    totalDays: number,
+    todayNumber: number,
+  ): Promise<PlanDayViewDto> {
+    const db = this.supabase.getClient();
+    const dayNumber = row.day_number;
 
     const { data: chapterData, error: chaptersError } = await db.rpc('plan_day_chapters', {
       p_user_id: userId,
@@ -163,7 +171,7 @@ export class PlanService {
     }));
 
     return {
-      planId,
+      planId: row.plan_id,
       dayNumber: row.day_number,
       totalDays,
       label: buildPassageLabel(
