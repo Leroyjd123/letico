@@ -103,6 +103,9 @@ In Supabase dashboard:
 In Supabase dashboard:
 - Authentication → Settings → Email Auth → Enable "Email OTP"
 - Set OTP expiry to 300 seconds (5 minutes)
+- Authentication → Emails → Magic Link template: include `{{ .Token }}` so the email carries the code lectio asks for (the default template only has a link)
+- Authentication → URL Configuration → Site URL: the app's Vercel domain once it is deployed
+- For real users, set up custom SMTP (Authentication → Emails → SMTP settings): Supabase's built-in sender allows only a few emails an hour
 
 ---
 
@@ -181,7 +184,7 @@ The browser calls the API at `/api` on the same domain, so there is no CORS and 
 ### database — supabase
 
 1. Run migrations on production: `supabase db push --project-ref prod-ref`
-2. Run seed on first deploy: `pnpm db:seed --env=production`
+2. Run seed on first deploy: with the root `.env` pointing at the production project, `pnpm --filter @lectio/api db:seed`
 3. Enable Realtime on `verse_reads` in production dashboard
 4. Keep a free project from pausing: add the `SUPABASE_URL` and `SUPABASE_ANON_KEY` repository secrets. `.github/workflows/keep-supabase-awake.yml` then reads one row twice a week. A project that has already paused must be restored once from the dashboard.
 
