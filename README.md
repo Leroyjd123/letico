@@ -133,8 +133,9 @@ SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxxxxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
-# Where the frontend calls the API
-NEXT_PUBLIC_API_BASE_URL=http://localhost:4000/api
+# The frontend calls the API at /api on its own origin; in development
+# Next.js proxies that to localhost:4000. Set this only if the API is elsewhere.
+# NEXT_PUBLIC_API_BASE_URL=http://localhost:4000/api
 
 # NestJS server port
 PORT=4000
@@ -213,6 +214,12 @@ pnpm --filter @lectio/web dev    # Web  →  http://localhost:3000
 
 ---
 
+## Deploying
+
+`vercel.json` deploys the web app and the API as two services of one Vercel project on one domain: `/api/*` goes to the NestJS API and everything else to the Next.js app. Import the repo into Vercel with the repo root as the root directory, then add the four Supabase variables from Step 3. See section 8 of [10_ENVIRONMENT_AND_DEPLOYMENT.md](10_ENVIRONMENT_AND_DEPLOYMENT.md) for the full list and what to leave unset.
+
+---
+
 ## Running tests
 
 ```bash
@@ -250,7 +257,7 @@ Migration `002_integrity_and_performance.sql` has not been run. Run it in the Su
 The web app sends the reader's time zone in the `X-Timezone` header and the API computes "today" in that zone. If you call the API directly without it, UTC is used.
 
 **Next.js shows a blank page or CSS tokens are missing**
-The `:root` token injection happens in `apps/web/app/layout.tsx`. Check the browser console for JavaScript errors. Make sure `NEXT_PUBLIC_API_BASE_URL` points to `http://localhost:4000/api`.
+The `:root` token injection happens in `apps/web/app/layout.tsx`. Check the browser console for JavaScript errors. Make sure the API is running on `http://localhost:4000` (the web app proxies `/api` there in development), or that `NEXT_PUBLIC_API_BASE_URL` points to it.
 
 ---
 

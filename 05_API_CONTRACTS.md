@@ -1,7 +1,7 @@
 # lectio — api contracts
 
 **Version:** 1.1  
-**Base URL:** `https://api.lectio.app/api` (production) | `http://localhost:4000/api` (local)  
+**Base URL:** `/api` on the app's own domain (production — `vercel.json` routes it to the api service) | `http://localhost:4000/api` (local)  
 **Auth:** Bearer token (Supabase JWT) via `Authorization: Bearer <token>` header  
 **Guest auth:** `X-Guest-Token: <guest_token>` header for unauthenticated users  
 **Time zone:** `X-Timezone: <IANA zone>` (optional, every request)  

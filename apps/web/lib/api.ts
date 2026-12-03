@@ -90,10 +90,13 @@ function timeZoneHeader(): Record<string, string> {
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
+// The API is served on the same domain under /api (vercel.json routes it), so
+// the browser calls it with a relative URL. Set NEXT_PUBLIC_API_BASE_URL only
+// when the API lives on another origin.
 const BASE_URL =
   (typeof process !== 'undefined'
     ? process.env['NEXT_PUBLIC_API_BASE_URL']
-    : undefined) ?? 'http://localhost:4000/api';
+    : undefined) || '/api';
 
 function authHeaders(auth?: AuthContext): Record<string, string> {
   if (!auth) return {};

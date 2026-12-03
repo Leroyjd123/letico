@@ -54,7 +54,8 @@ pnpm dev
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-NEXT_PUBLIC_API_URL=http://localhost:4000/api
+# optional: the app calls /api on its own origin, proxied to localhost:4000 in dev
+# NEXT_PUBLIC_API_BASE_URL=http://localhost:4000/api
 ```
 
 ### apps/api (.env)
@@ -157,19 +158,25 @@ pnpm e2e
 
 ## 8. production deployment
 
-### frontend — vercel
+### web and api — one vercel project
 
-1. Connect GitHub repo to Vercel
-2. Set root directory: `apps/web`
-3. Build command: `pnpm build` (Turbo handles caching)
-4. Output: `.next`
-5. Add environment variables in Vercel dashboard (not in code)
+`vercel.json` at the repo root deploys both apps as services of one Vercel project, on one domain:
 
-### api — vercel functions
+| service | folder | public path |
+|---|---|---|
+| `api` (NestJS) | `apps/api` | `/api/*` — the API's own routes already start with `/api` |
+| `web` (Next.js) | `apps/web` | everything else |
 
-1. Add `apps/api` as a second Vercel project OR use a serverless adapter
-2. NestJS serverless adapter: `@nestjs/platform-express` + Vercel adapter
-3. Alternatively: deploy as a standalone Node process on Railway, Render, or Fly.io
+The browser calls the API at `/api` on the same domain, so there is no CORS and no API URL to configure. Neither service calls the other from the server, so there are no bindings.
+
+1. Import the GitHub repo into Vercel as one project. Leave the root directory as the repo root; `vercel.json` sets each service's folder and framework.
+2. Add these environment variables in the Vercel dashboard (Production and Preview):
+   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (api; the service role key is secret)
+   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (web; read at build time)
+3. Leave these unset on Vercel: `NEXT_PUBLIC_API_BASE_URL` (the app uses `/api`), `TRUST_PROXY` (defaults to 1 on Vercel), `PORT`, `FRONTEND_URL`.
+4. Run `vercel dev` from the repo root to run both services together locally with the same routing.
+
+`pnpm dev` still works without Vercel: the web app proxies `/api` to the API on `localhost:4000` in development (set `API_DEV_ORIGIN` to change it).
 
 ### database — supabase
 
@@ -210,3 +217,4 @@ jobs:
 | version | date | notes |
 |---|---|---|
 | 1.0 | 2026-03-28 | Initial draft |
+| 1.1 | 2026-12-03 | Deploy web and api as services of one Vercel project; keep Supabase awake |
