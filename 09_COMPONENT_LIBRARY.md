@@ -34,14 +34,16 @@ The only way to render text in Lectio.
 
 ### Button
 
+The one button vocabulary — every action in the app is a `Button` (or a link given its classes).
+
 | prop | type | default | description |
 |---|---|---|---|
-| `variant` | `'primary' \| 'ghost' \| 'text'` | `'primary'` | Visual variant |
+| `variant` | `'primary' \| 'inverse' \| 'ghost' \| 'text'` | `'primary'` | primary: solid green pill (the main action). inverse: solid pill for the green day panel. ghost: outlined pill (second action). text: no fill (row actions) |
 | `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | Size preset |
 | `fullWidth` | boolean | `false` | Width 100% |
 | `disabled` | boolean | `false` | Disabled state (opacity 0.45) |
 
-**primary button** uses a gradient: `linear-gradient(135deg, #4d614f, #657a67)`
+Solid colours only, weight 600. Primary hover uses `--color-primary-container`.
 
 **storybook stories:** Primary, Ghost, TextVariant, Sizes, Disabled
 
@@ -52,10 +54,31 @@ The only way to render text in Lectio.
 | prop | type | description |
 |---|---|---|
 | `value` | number (0–100) | Current percentage |
-| `label` | string (optional) | Label shown to the right of the bar |
-| `height` | `'sm' \| 'md'` | Bar height (3px or 6px) |
+| `label` | string (optional) | Accessible name of the progressbar |
+| `height` | number \| string | Bar height (default 6px; 3px in plan rows) |
+| `trackColor` | string | Defaults to `--color-track`; `--color-hero-track` on the day panel |
+| `fillColor` | string | Defaults to `--color-primary`; `--color-hero-fg` on the day panel |
 
 **storybook stories:** Empty, Half, Full, WithLabel, Small
+
+---
+
+## layout components (layout/)
+
+### PageHeader
+
+| prop | type | description |
+|---|---|---|
+| `title` | string | The screen's h1 |
+| `subtitle` | ReactNode (optional) | One line under the title |
+| `action` | ReactNode (optional) | Right of the title, e.g. "today" on the plan |
+| `sticky` | boolean | Keeps the header in view on long lists |
+
+Sits in the shared `.page` column (36rem, 20px / 24px gutter).
+
+### BottomNav
+
+No props. Fixed to the bottom; four items: read, plan, journey, settings, with drawn SVG icons. The active item (by pathname) has its icon in a primary-fixed pill and a 700 label. Hidden on /login. Held to the 36rem column on wide screens.
 
 ---
 
@@ -63,15 +86,18 @@ The only way to render text in Lectio.
 
 ### TodayCard
 
+The green day panel at the top of the reading screen.
+
 | prop | type | description |
 |---|---|---|
-| `dayNumber` | number | Current plan day number |
-| `label` | string | Passage label e.g. "genesis 12–15" |
-| `completionPct` | number | 0–100 for progress bar |
-| `onMarkDayComplete` | () => void | Called when button is tapped |
-| `isComplete` | boolean | If true, shows success state |
-
-**states:** Initial (button visible), Success (check icon + 100% bar)
+| `dayNumber` / `totalDays` | number | "day 58 of 365" |
+| `label` | string | The passage — rendered as the screen's h1 |
+| `completionPct` | number | 0–100 for the progress bar |
+| `isComplete` | boolean | Shows "day N complete" with a check instead of the button |
+| `isToday` | boolean | "today" in the meta line, or a "back to today" link |
+| `dayHref` / `todayHref` | (n) => string / string | Previous / next day and back-to-today links |
+| `onMarkDayComplete` | () => void | "mark day N complete" |
+| `readLink` | { href, text, label } (optional) | The one jw.org link, opening where reading stopped ("deuteronomy 34:10 on jw.org") |
 
 ---
 
@@ -79,31 +105,23 @@ The only way to render text in Lectio.
 
 | prop | type | description |
 |---|---|---|
-| `chapters` | ChapterGridItem[] | Array of chapter data + read state |
-| `onTap` | (chapterId: number) => void | Short tap handler |
-| `onLongPress` | (chapterId: number) => void | Long press handler |
-| `upcomingLabel` | string (optional) | Label for the upcoming reflection card |
+| `chapters` | ChapterGridItem[] | The day's chapters, across books |
+| `onTap` | (item) => void | Tap: mark read, or undo when read |
+| `onLongPress` | (item) => void | Hold / Alt+Enter: open the verse picker |
 
-**ChapterGridItem:**
 ```typescript
 interface ChapterGridItem {
-  id: number;
-  number: number;
-  readState: 'read' | 'partial' | 'unread' | 'locked';
-  isToday?: boolean;
+  chapterId: number;
+  chapterNumber: number;
+  book: string;
+  bookName: string;
+  readState: 'read' | 'partial' | 'unread';
+  versesRead: number;
+  totalVerses: number;
 }
 ```
 
-**Extreme chapter count behaviour:**
-
-| Chapter count | Layout |
-|---|---|
-| 1 | Single full-width tile spanning all 4 columns. No asymmetry card. |
-| 2–3 | Tiles fill left-to-right; asymmetry card not injected. |
-| 4–149 | Standard 4-column grid; asymmetry card injected after row 1 if ≥ 1 unread tile exists in row 1. |
-| 150 (Psalms) | Standard 4-column grid, 38 rows, continuous vertical scroll — no pagination. |
-
-On viewports narrower than 360px, switch to a 3-column grid rather than shrinking tiles below 44×44px. The `upcomingLabel` prop is only rendered when `chapters.length ≥ 4`.
+Chapters are grouped under each book's name (an h3, in a `role="group"` labelled "<book> chapters in this reading"); groups flow side by side, and tiles are fixed 4.5rem slots that wrap.
 
 ---
 
@@ -112,41 +130,22 @@ On viewports narrower than 360px, switch to a 3-column grid rather than shrinkin
 | prop | type | description |
 |---|---|---|
 | `chapterNumber` | number | Display number |
-| `readState` | `'read' \| 'partial' \| 'unread' \| 'locked'` | Visual state |
-| `onTap` | () => void | Short tap callback |
-| `onLongPress` | () => void | Long press (≥600ms) callback |
+| `label` | string (optional) | Accessible name, e.g. "matthew 1" |
+| `readState` | `'read' \| 'partial' \| 'unread'` | Visual state |
+| `versesRead` / `totalVerses` | number (optional) | Sets the partial fill and the spoken count ("9 of 18 verses read") |
+| `onTap` | () => void | Tap / click / Enter / Space |
+| `onLongPress` | () => void | Hold (600ms) or Alt+Enter |
 
-**interaction rules:**
-- Short tap (mousedown → mouseup in < 600ms): calls `onTap`
-- Long press (mousedown held ≥ 600ms): calls `onLongPress`, cancels tap
-- `user-select: none`, `touch-action: manipulation` prevents text selection
-- On hover: hint label "hold to select verses" fades in (opacity 0 → 1)
-- On tap: `transform: scale(0.94)` feedback
-
----
-
-### OpenInJWButton
-
-| prop | type | description |
-|---|---|---|
-| `book` | string | USFM code e.g. "GEN" |
-| `chapter` | number | Chapter number |
-| `label` | string | Display text e.g. "genesis 12" |
-
-Constructs the jw.org deep-link and opens it in an external browser tab. Link is built via `lib/jwLink.ts`.
-
-**URL format:** `https://www.jw.org/finder?wtlocale=E&bible={BB}{CCC}&pub=nwt` where `{BB}` = `book.sort_order` zero-padded to 2 digits and `{CCC}` = chapter number zero-padded to 3 digits. For verse-level links (continue reading): append `{VVV}` = verse number zero-padded to 3 digits. The pattern must live in a single constant in `jwLink.ts` — never constructed inline in this component. Verified example: Genesis 1 → `01001`.
+- A real `click` handler, so keyboards work; pointer events only detect the hold, which then suppresses the click
+- `user-select: none`, `touch-action: manipulation`
+- Mouse hover: "hold to choose verses" fades in
+- Press: `transform: scale(0.94)`
 
 ---
 
-### ContinuePill
+### GuestBackupNudge
 
-| prop | type | description |
-|---|---|---|
-| `position` | ContinuePosition \| null | Where to continue from |
-| `onClick` | () => void | Navigate to position |
-
-If `position` is null, the pill reads "you've finished — well done" with muted styling. No celebration animations.
+Shown once per browser session to a guest after 10 chapters: "your reading is saved on this device — sign in to keep it across devices", with "sign in" (primary) and "not now" (text).
 
 ---
 
@@ -154,19 +153,21 @@ If `position` is null, the pill reads "you've finished — well done" with muted
 
 ### VerseSelectorModal
 
+The verse picker: a sheet from the bottom on phones, a centred dialog from 640px.
+
 | prop | type | description |
 |---|---|---|
-| `isOpen` | boolean | Controls visibility |
-| `chapterName` | string | e.g. "genesis 12" |
-| `totalVerses` | number | Total verse count for chapter |
-| `readVerseIds` | Set\<number\> | Already-read verses (shown as filled dots) |
-| `onMarkFull` | () => void | "mark full chapter" tapped |
-| `onSaveRange` | (startVerse: number, endVerse: number) => void | "save selected range" tapped |
-| `onClose` | () => void | Dismiss modal |
+| `isOpen` | boolean | Controls visibility (stays mounted through the 200ms exit) |
+| `chapterName` | string | e.g. "deuteronomy 34" — the dialog's h2 |
+| `totalVerses` | number | Verse count for the chapter |
+| `readVerseNumbers` | Set\<number\> | Verses already read (filled) |
+| `isReady` | boolean | False while verses load — actions disabled |
+| `previousChapter` / `nextChapter` | { name, onSelect } (optional) | The day's neighbouring chapters, for the arrows |
+| `onMarkFull` | () => void | "whole chapter" |
+| `onSaveRange` | (startVerse, endVerse) => void | "mark N verses read" |
+| `onClose` / `onExited` | () => void | Close (Escape, overlay, close button); after the exit transition |
 
-**entry animation:** slide up from bottom (`translateY(100%)` → `translateY(0)`, 280ms ease)  
-**overlay:** `rgba(27,28,26,0.25)` + `backdrop-filter: blur(2px)`. Tap overlay to close.  
-**verse dots:** 6-column grid. Filled primary = read, lighter primary = selected, surface-container-high = unread.
+Every verse is a button: tap the first verse read, then the last; a third tap starts again. The instruction line follows the selection and is the dialog's description. The verses are one tab stop (arrows / Home / End move between them). Opens at the first unread verse; locks page scroll; returns focus to the opener.
 
 ---
 
@@ -177,24 +178,45 @@ If `position` is null, the pill reads "you've finished — well done" with muted
 | prop | type | description |
 |---|---|---|
 | `dayNumber` | number | Plan day number |
-| `label` | string | e.g. "genesis 12" |
+| `label` | string | e.g. "genesis 12–14" |
 | `completionPct` | number | 0–100 |
-| `isToday` | boolean | Highlights with today colour |
-| `offsetFromToday` | number | Negative = past, 0 = today, positive = future |
-| `onClick` | () => void | Navigate to this day's chapter grid |
+| `isToday` | boolean | Raised card, "today" under the passage, `aria-current="date"` |
+| `offsetFromToday` | number | Negative = earlier day; an earlier day not finished shows "not read yet" (or its % ) in the accent colour |
+| `href` | string | `/read?day=N` (or `/read` for today) |
+
+The plan screen groups rows under week headings: "week 8 · 5 of 7 read · days 50–56".
 
 ---
 
-## analytics components (analytics/)
+## journey components (analytics/)
+
+### StatusCard
+
+The journey summary panel (same green as the day panel).
+
+| prop | type | description |
+|---|---|---|
+| `aheadBehindDays` | number \| null | Positive = ahead, negative = behind, 0 = on track, null = no start date |
+| `completionPct` | number | Lead sentence when there's no start date ("15% of your plan read so far") |
+| `children` | StatCard[] | The figures, in a row under a hairline |
+
+**language rules:**
+- Ahead: "currently X days ahead of your reading intention"
+- Behind: "currently X days behind your reading intention" — never "you missed" or "you're late"
+- On plan: "you're right on track with your reading intention"
+
+The sentence is the screen's first h2.
+
+---
 
 ### StatCard
 
 | prop | type | description |
 |---|---|---|
-| `label` | string | e.g. "completion", "streak" |
-| `value` | string | e.g. "32%", "5 days" |
+| `label` | string | What it counts, e.g. "verses read" |
+| `value` | string \| number | Numbers are formatted for the locale ("4,741") |
 
-**value typography:** Manrope, 40px, weight 300. Never bold.
+Value first (Manrope 700, sized from the row's width so long numbers fit on 320px), label under it. Plain text — never a heading.
 
 ---
 
@@ -202,49 +224,9 @@ If `position` is null, the pill reads "you've finished — well done" with muted
 
 | prop | type | description |
 |---|---|---|
-| `data` | Array<{ date: string; count: number }> | 7 data points |
+| `data` | Array<{ date: string; count: number }> | One point per day (7) |
 
-SVG line chart, 100% width, 100px height. Dots at each data point. X-axis: day abbreviations (mon, tue...). Muted line colour (`#4d614f` at 50% opacity).
-
----
-
-### StatusCard
-
-| prop | type | description |
-|---|---|---|
-| `aheadBehindDays` | number \| null | Whole plan days: positive = ahead, negative = behind, 0 = on track, null = hidden |
-
-**language rules:**
-- Ahead: "currently X days ahead of your reading intention"
-- Behind: "currently X days behind your reading intention" — never "you missed" or "you're late"
-- On plan: "you're right on track with your reading intention"
-- No plan: show completion % only, no ahead/behind
-
----
-
-## navigation (providers/)
-
-### BottomNav
-
-Fixed to bottom. Three items: reading, analytics, settings.
-
-| prop | type | description |
-|---|---|---|
-| `activePath` | `'reading' \| 'analytics' \| 'settings'` | Current active tab |
-
-Active item: `#4d614f`, filled icon variant (Material Symbols `FILL: 1`).  
-Inactive: `#9ca3af`, 60% opacity, `FILL: 0`.
-
----
-
-### TopBar
-
-| prop | type | description |
-|---|---|---|
-| `activePage` | string | Highlights correct nav link |
-
-Desktop: shows reading, analytics, settings links inline.  
-Mobile: shows overflow menu (three-dot).
+One-hue bars (≤ 24px wide, 4px rounded tops) on a single baseline. The best day is labelled; tapping, hovering or focusing a day shows its count. Each day is a button named with its day and count ("today: 93 verses"), so the numbers reach screen readers. The last day reads "today".
 
 ---
 
@@ -283,3 +265,4 @@ export function ComponentName({ ...props }: ComponentNameProps) {
 | version | date | notes |
 |---|---|---|
 | 1.0 | 2026-03-28 | Initial draft |
+| 2.0 | 2026-12-03 | Matches the redesign: PageHeader, four-item nav, day panel with one jw.org link, verse picker buttons, partial fill by share read, journey summary and bars, plan rows by week. ContinuePill, OpenInJWButton and TopBar removed |

@@ -5,7 +5,7 @@
  * Sections:
  *   account    — who is signed in (their email), sign in / sign out
  *   reading    — the plan (a picker only when there's more than one), start date
- *   appearance — theme (light / dark / sepia)
+ *   appearance — theme (match device / light / dark / sepia)
  *   your data  — download every read, start over (says what it clears; asks first)
  *
  * Design rules:
@@ -277,7 +277,8 @@ export function SettingsPageClient() {
 
   // ── Render ────────────────────────────────────────────────────────────────
 
-  const themes: Theme[] = ['light', 'dark', 'sepia'];
+  const themes: Theme[] = ['auto', 'light', 'dark', 'sepia'];
+  const themeLabel = (t: Theme) => (t === 'auto' ? 'match device' : t);
   const currentPlan = plans.find((p) => p.id === me?.planId) ?? (plans.length === 1 ? plans[0] : undefined);
 
   return (
@@ -422,7 +423,7 @@ export function SettingsPageClient() {
       {/* ── Appearance ──────────────────────────────────────────────────────── */}
       <section aria-labelledby="settings-appearance" style={sectionStyle}>
         <h2 id="settings-appearance" style={sectionHeadingStyle}>appearance</h2>
-        <div style={{ ...rowStyle, justifyContent: 'flex-start', gap: 'var(--space-2)' }} role="group" aria-label="theme">
+        <div style={{ ...rowStyle, justifyContent: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-1)' }} role="group" aria-label="theme">
           {themes.map((t) => (
             <button
               key={t}
@@ -441,7 +442,7 @@ export function SettingsPageClient() {
               }}
               aria-pressed={theme === t}
             >
-              {t}
+              {themeLabel(t)}
             </button>
           ))}
         </div>

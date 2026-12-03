@@ -1,4 +1,5 @@
 'use client';
+import { Button } from './Button';
 
 interface RetryButtonProps {
   onRetry: () => void;
@@ -12,23 +13,15 @@ export function RetryButton({
   label = 'try again',
 }: RetryButtonProps) {
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       onClick={onRetry}
       disabled={isRetrying}
-      style={{
-        fontFamily: 'var(--font-headline)',
-        fontSize: '0.875rem',
-        color: 'var(--color-primary)',
-        textTransform: 'lowercase',
-        background: 'none',
-        border: 'none',
-        cursor: isRetrying ? 'wait' : 'pointer',
-        padding: 'var(--space-2) var(--space-4)',
-        opacity: isRetrying ? 0.6 : 1,
-      }}
       aria-label={isRetrying ? 'retrying…' : label}
+      style={{ cursor: isRetrying ? 'wait' : undefined }}
     >
       {isRetrying ? 'retrying…' : label}
-    </button>
+    </Button>
   );
 }

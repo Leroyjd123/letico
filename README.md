@@ -43,12 +43,15 @@ lectio/
 │   └── web/                        # Next.js frontend  →  http://localhost:3000
 │       ├── app/
 │       │   ├── read/               # Main reading screen (today's passage)
-│       │   └── plan/               # 365-day plan list
+│       │   ├── plan/               # The plan, a week at a time
+│       │   ├── journey/            # Where you stand, and the last 7 days
+│       │   └── settings/           # Account, start date, theme, your data
 │       ├── components/
-│       │   ├── reader/             # TodayCard, ChapterGrid, ChapterTile, ContinuePill
+│       │   ├── layout/             # PageHeader, BottomNav
+│       │   ├── reader/             # TodayCard, ChapterGrid, ChapterTile, GuestBackupNudge
 │       │   ├── modals/             # VerseSelectorModal
 │       │   └── ui/                 # Button, ProgressBar, Text primitives
-│       ├── hooks/                  # useVerseRead, useContinueReading, usePlanDay
+│       ├── hooks/                  # useVerseRead, useOfflineQueue, useTheme
 │       └── lib/                    # api.ts, jwLink.ts, planDay.ts, offlineQueue.ts
 ├── packages/
 │   ├── types/                      # Shared domain interfaces + CSS design tokens

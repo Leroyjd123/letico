@@ -128,18 +128,6 @@ export function LoginPageClient() {
   }
 
   // ── Shared styles ─────────────────────────────────────────────────────────
-  const linkBtnStyle: React.CSSProperties = {
-    fontFamily: 'var(--font-headline)',
-    fontSize: '0.875rem',
-    color: 'var(--color-text-muted)',
-    background: 'none',
-    border: 'none',
-    cursor: 'pointer',
-    textTransform: 'lowercase',
-    padding: 0,
-    textAlign: 'left',
-  };
-
   const inputStyle: React.CSSProperties = {
     width: '100%',
     padding: 'var(--space-3) var(--space-4)',
@@ -203,7 +191,8 @@ export function LoginPageClient() {
               aria-label="sign-in code"
               required
               autoComplete="one-time-code"
-              style={{ ...inputStyle, letterSpacing: '0.25em', textAlign: 'center', fontSize: '1.25rem' }}
+              // Digits are spaced for reading back; the placeholder stays plain text.
+              style={{ ...inputStyle, letterSpacing: code ? '0.25em' : 'normal', textAlign: 'center', fontSize: '1.25rem' }}
             />
             <Button
               type="submit"
@@ -221,21 +210,18 @@ export function LoginPageClient() {
                 {error ?? notice}
               </p>
             )}
-            <button
-              type="button"
-              onClick={() => { void sendCode(true); }}
-              disabled={isLoading}
-              style={linkBtnStyle}
-            >
-              send a new code
-            </button>
-            <button
-              type="button"
-              onClick={() => { setStep('email'); setCode(''); setError(null); setNotice(null); }}
-              style={linkBtnStyle}
-            >
-              use a different email
-            </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginLeft: 'calc(-1 * var(--space-4))' }}>
+              <Button variant="text" size="sm" onClick={() => { void sendCode(true); }} disabled={isLoading}>
+                send a new code
+              </Button>
+              <Button
+                variant="text"
+                size="sm"
+                onClick={() => { setStep('email'); setCode(''); setError(null); setNotice(null); }}
+              >
+                use a different email
+              </Button>
+            </div>
           </form>
         )}
 
@@ -245,9 +231,9 @@ export function LoginPageClient() {
           style={{
             fontFamily: 'var(--font-headline)',
             fontSize: '0.875rem',
-            color: 'var(--color-text-muted)',
+            fontWeight: 600,
+            color: 'var(--color-primary)',
             textDecoration: 'none',
-            textTransform: 'lowercase',
           }}
         >
           continue without signing in

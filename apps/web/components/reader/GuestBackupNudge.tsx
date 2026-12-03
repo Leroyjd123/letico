@@ -10,8 +10,9 @@
  *   - Entirely dismissible — once dismissed it does not reappear this session
  *   - sessionStorage key ensures it shows at most once per browser session
  *
- * The sign-in action is a placeholder for Phase 5 OTP flow.
+ * Actions use the shared Button: sign in (primary), not now (text).
  */
+import { Button } from '../ui/Button';
 
 const SESSION_KEY = 'lectio_nudge_shown';
 
@@ -45,7 +46,6 @@ export function GuestBackupNudge({ onDismiss, onSignIn }: GuestBackupNudgeProps)
       role="status"
       aria-label="sign in to keep your progress"
       style={{
-        margin: '0 0 var(--space-4)',
         padding: 'var(--space-4) var(--space-5)',
         borderRadius: 'var(--radius-lg)',
         backgroundColor: 'var(--color-bg-surface)',
@@ -67,39 +67,13 @@ export function GuestBackupNudge({ onDismiss, onSignIn }: GuestBackupNudgeProps)
         your reading is saved on this device — sign in to keep it across devices
       </p>
 
-      <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center' }}>
-        <button
-          onClick={handleSignIn}
-          style={{
-            fontFamily: 'var(--font-headline)',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-            color: 'var(--color-primary)',
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            padding: 0,
-            textTransform: 'lowercase',
-          }}
-        >
+      <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', flexWrap: 'wrap' }}>
+        <Button variant="primary" size="sm" onClick={handleSignIn}>
           sign in
-        </button>
-
-        <button
-          onClick={handleDismiss}
-          style={{
-            fontFamily: 'var(--font-headline)',
-            fontSize: '0.8125rem',
-            color: 'var(--color-text-muted)',
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            padding: 0,
-            textTransform: 'lowercase',
-          }}
-        >
+        </Button>
+        <Button variant="text" size="sm" onClick={handleDismiss}>
           not now
-        </button>
+        </Button>
       </div>
     </div>
   );

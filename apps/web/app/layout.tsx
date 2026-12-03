@@ -59,7 +59,8 @@ export default function RootLayout({
         {/* Synchronously restore theme before first paint to prevent flicker */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('lectio_theme');if(t&&t!=='light'){document.documentElement.setAttribute('data-theme',t);}else{document.documentElement.removeAttribute('data-theme');}}catch(e){}})()`,
+            // Same rule as hooks/useTheme: a saved light/dark/sepia, otherwise the device's setting.
+            __html: `(function(){var t=null;try{t=localStorage.getItem('lectio_theme');}catch(e){}if(t!=='light'&&t!=='dark'&&t!=='sepia'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(t==='light'){document.documentElement.removeAttribute('data-theme');}else{document.documentElement.setAttribute('data-theme',t);}})()`,
           }}
         />
         {/* Inject all design tokens as CSS custom properties on :root */}

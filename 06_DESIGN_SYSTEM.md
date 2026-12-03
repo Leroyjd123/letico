@@ -20,49 +20,53 @@ All colours are defined as CSS custom properties via `buildCssTokenString()` in 
 
 ### 2.1 surface hierarchy
 
-Think of the UI as stacked sheets of fine vellum:
+Warm paper, one committed green. Surfaces are tonal steps of the page; the day's reading panel is the one solid colour surface on each screen.
 
 | level | token | hex | usage |
 |---|---|---|---|
-| Base canvas | `--color-bg-page` | `#faf9f6` | Page background, body |
-| Section | `--color-bg-surface` | `#f4f3f0` | Cards, today card, settings rows |
-| Interactive card | `--color-bg-elevated` | `#ffffff` | Modal, verse selector |
-| Floating UI | `#faf9f6` at 85% opacity + 20px blur | — | Nav bar, top bar (glassmorphism) |
+| Base canvas | `--color-bg-page` | `#f6f3ec` | Page background, body, bottom nav |
+| Section | `--color-bg-surface` | `#ece7dc` | Notices, hover fills, skeletons |
+| Interactive card | `--color-bg-elevated` | `#fffdf8` | Verse picker, today's row in the plan, inputs, unread tiles |
+| Day panel | `--color-hero-bg` / `--color-hero-fg` | `#1f4d36` / `#f6f3ec` | The reading screen's day and the journey summary |
+
+No glass, no blur, no grain: the nav is the page colour with a 1px top rule.
 
 ### 2.2 primary palette
 
 | role | token | hex | usage |
 |---|---|---|---|
-| Primary | `--color-primary` | `#4d614f` | Read tiles, CTA buttons, links, icons |
-| Primary container | — | `#657a67` | Selected plan option background |
-| Primary fixed | — | `#d2e8d1` | Partial tile fill, verse dot (read) |
-| On primary | — | `#ffffff` | Text on primary backgrounds |
+| Primary | `--color-primary` | `#1f4d36` | Read tiles, buttons, links, active nav, chart bars |
+| Primary container | `--color-primary-container` | `#2c6447` | Primary button hover |
+| Primary fixed | `--color-primary-fixed` | `#d6e7d8` | Active nav pill, selected verses, selected theme, text selection |
+| On primary | `--color-on-primary` | `#f6f3ec` | Text on primary backgrounds |
+| Track | `--color-track` | `rgba(22,26,22,0.12)` | Progress bar track on the page; `--color-hero-track` on the day panel |
 
 ### 2.3 text colours
 
 | role | token | hex | usage |
 |---|---|---|---|
-| Primary text | `--color-text-primary` | `#1b1c1a` | All body text, headings |
-| Secondary text | `--color-text-secondary` | `#434842` | Labels, captions, meta |
-| Muted text | `--color-text-muted` | `#a8a29e` | Disabled, placeholder, timestamps |
+| Primary text | `--color-text-primary` | `#161a16` | Body text, headings |
+| Secondary text | `--color-text-secondary` | `#3b423b` | Descriptions, captions, meta |
+| Muted text | `--color-text-muted` | `#5f655d` | Day numbers, inactive nav, placeholders (full opacity, 5.4:1) |
 
-**rule: never use pure black (`#000000`).** Use `#1b1c1a` (on-surface) for maximum contrast text.
+**rule: never use pure black (`#000000`).** Every text colour meets 4.5:1 on the page in every theme.
 
-### 2.4 tertiary (cool accent)
+### 2.4 tertiary (warm accent)
 
-| role | hex | usage |
-|---|---|---|
-| Tertiary | `#4b5f6a` | Note icons, journal accents, secondary actions |
-| Tertiary fixed | `#d1e5f3` | Note card background |
+| role | token | hex | usage |
+|---|---|---|---|
+| Tertiary | `--color-tertiary` | `#8a5212` | "not read yet" on earlier plan days (5.7:1 — safe for small text) |
+| Tertiary fixed | `--color-tertiary-fixed` | `#f3e2c4` | The "waiting to sync" notice |
 
 ### 2.5 state colours
 
 | state | background | text/icon |
 |---|---|---|
-| Read chapter tile | `#4d614f` (primary) | `#ffffff` |
-| Partial chapter tile | `#f4f3f0` with `rgba(77,97,79,0.15)` fill | `#4d614f` |
-| Unread chapter tile | `#ffffff` + `rgba(77,97,79,0.1)` border | `#434842` |
-| Success (day complete) | Transition: replace button with check icon + 100% bar | `#4d614f` |
+| Read chapter tile | primary | on-primary |
+| Partial chapter tile | elevated, primary border, `--chapter-partial-fill` from the bottom by share read | text-primary |
+| Unread chapter tile | elevated + `--chapter-unread-border` | text-secondary |
+| Success (day complete) | The day panel's button becomes a check + "day N complete" + 100% bar | hero-fg |
+| Error / destructive | `--color-error` `#a3242f` | "clear reading" and its confirmation only |
 
 ### 2.6 the no-line rule
 
@@ -110,11 +114,11 @@ Both fonts loaded from Google Fonts via `next/font/google` in root layout. Varia
 | label | Manrope | 0.875rem (14px) | 500 | 1.25 | UI labels, meta, buttons |
 | caption | Inter | 0.75rem (12px) | 400 | 1.5 | Timestamps, fine print |
 
-**rule: never exceed weight 500 in UI chrome.** Never use `bold` (700) or `black` (900). They disrupt the quiet atmosphere. The `<Text>` component enforces this.
+**rule: weight carries hierarchy, not size alone.** Screen titles, the passage and section headings are 700; buttons and labels 600; body 400. Never 800 or 900. Numbers that are data (figures, verse buttons, plan days) use tabular figures.
 
 ### 3.4 hierarchy tip
 
-Use extreme scale contrast. A `display` headline (lowercase, 32px, weight 300) paired with a `caption` label (12px, muted) creates the sophisticated editorial look — not multiple bold elements competing for attention.
+One clear title per screen (the PageHeader h1, or the passage on the reading screen), then h2 section headings at 1.125rem / 700, then readable body text. Lead with the sentence that matters ("currently 11 days behind your reading intention"), then the figures that back it. Never tiny spaced capitals as labels.
 
 ---
 
@@ -147,7 +151,7 @@ Base unit: 4px. All spacing must use tokens.
 | `--radius-md` | 8px | Inputs, small cards, chapter tiles |
 | `--radius-lg` | 12px | Main cards, today card, modals |
 | `--radius-xl` | 16px | Today card outer container |
-| `--radius-full` | 9999px | Buttons (pill), continue pill, nav pills |
+| `--radius-full` | 9999px | Buttons (pill), the jw.org link, nav pills |
 
 ---
 
@@ -155,8 +159,8 @@ Base unit: 4px. All spacing must use tokens.
 
 Depth is conveyed through **tonal layering**, not shadows.
 
-- **For content:** place a `bg-elevated` (#fff) card on a `bg-surface` (#f4f3f0) background to create a "lift"
-- **For floating elements only** (nav bar, continue pill, modal): use `box-shadow: 0 8px 40px rgba(27,28,26,0.08)` — soft glow, not a drop shadow
+- **For content:** a `bg-elevated` card on the page background creates the lift (today's row in the plan)
+- **For floating elements only** (the verse picker, today's row in the plan): `--shadow-floating` / `--shadow-card` — soft, low-opacity shadows, never a hard drop shadow
 - Shadows must use `#1b1c1a` (on-surface) at **4–8% opacity** with ≥ 24px blur. Never a hard shadow.
 
 ---
@@ -177,114 +181,86 @@ Props: `variant`, `color`, `as`, `lowercase`, `className`, `style`.
 
 ### 7.2 button
 
-Three variants. All pill-shaped (radius-full) for primary and secondary. Text variant has no background.
+The one button vocabulary. Every action in the app is a `Button` (or a link styled as one), so actions never look like disabled grey text.
 
 ```tsx
-<Button variant="primary">mark day 42 complete</Button>
-<Button variant="ghost">open in jw.org</Button>
-<Button variant="text">cancel</Button>
+<Button variant="primary">mark 5 verses read</Button>   // solid green pill — the main action
+<Button variant="inverse">mark day 58 complete</Button> // solid pill on the green day panel
+<Button variant="ghost">keep my reading</Button>        // outlined pill — the second action
+<Button variant="text">download</Button>                // no fill — row actions, "not now"
 ```
 
-**primary button gradient:** linear-gradient from `#4d614f` to `#657a67`. Adds "soul" without violating the calm aesthetic.
+Solid colours only — no gradients. Weight 600, lowercase.
 
 ### 7.3 chapter tile
 
-States: `read`, `partial`, `unread`, `locked` (future days, low opacity).
+States: `read`, `partial`, `unread`. Every day is open — nothing is locked.
 
-- `read`: filled `#4d614f` background, white chapter number, check icon top-right
-- `partial`: `#f4f3f0` background + `rgba(77,97,79,0.15)` bottom-half fill, `#4d614f` number
-- `unread`: white background, `rgba(77,97,79,0.1)` border, `#434842` number
-- `locked`: `opacity: 0.35`, `cursor: default`
+- `read`: filled primary, on-primary number, small check bottom-right
+- `partial`: elevated background, primary border, filled from the bottom by the share of verses read (kept between 15% and 85% so it never looks done or untouched); announced as "deuteronomy 34, 9 of 18 verses read"
+- `unread`: elevated background, faint primary border, secondary number
+
+Tiles are grouped under each book's name (h3) and flow side by side, so a day that crosses books stays on one row.
 
 Interaction:
-- Short tap (< 600ms): mark full chapter read
-- Long press (≥ 600ms): open verse selector modal
-- CSS: `user-select: none; touch-action: manipulation` (prevents text selection on long-press)
+- Tap: mark the chapter read; tap a read chapter to undo
+- Hold (600ms) or Alt+Enter: open the verse picker on that chapter
+- "choose verses" beside the chapters heading opens the picker where reading stopped
+- CSS: `user-select: none; touch-action: manipulation`
 
-### 7.4 verse selector modal
+### 7.4 verse picker
 
-Bottom sheet. Appears on long-press of a chapter tile.
+A sheet from the bottom on phones, a centred dialog from 640px.
 
-- Header: close button (left), title "genesis 12 · verses" (centre), save (right)
-- Chapter label + "hold and drag to select a verse range" hint
-- Range slider (start–end)
-- Verse dot grid (6 columns): read (filled primary), selected (filled primary), unread (surface-container-high)
-- Primary action: "mark full chapter" (pill, primary)
-- Secondary action: "save selected range" (pill, secondary-container)
+- Header: the chapter (h2), previous / next chapter of the day, close
+- One line of instruction that follows the selection: "tap the first verse you read, then the last" → "verse 10 · now tap the last verse you read" → "verses 10–14 · tap a verse to start again"
+- Every verse is a button (44px): read verses filled, selected verses in primary-fixed with the two ends outlined
+- Actions: "whole chapter" (ghost) and "mark N verses read" (primary; counts only verses not read yet)
+- Keyboard: the verses are one tab stop; arrows, Home and End move between them
 
-### 7.5 today card
+### 7.5 today card (the day panel)
 
-- Background: `bg-surface` (#f4f3f0)
-- Border radius: `--radius-xl` (16px)
-- Contains: day label, passage heading (Manrope 28px weight 300), progress bar, mark-day-complete button
-- After mark-day-complete: success state (check icon + "day 42 complete" + 100% bar)
+- Background: `--color-hero-bg`, text `--color-hero-fg`, radius-xl
+- Meta line "day 58 of 365 · today" with previous / next day arrows
+- The passage is the screen's h1 (2rem, weight 700)
+- Progress bar on `--color-hero-track` with the percentage beside it
+- "mark day N complete" (inverse button), then "day N complete" with a check
+- One jw.org link (outlined pill) that opens where reading stopped: "deuteronomy 34:10 on jw.org"
 
-### 7.6 continue pill
+### 7.6 journey summary
 
-Floating. Sticks above bottom nav. Always visible on home screen.
+- The same green panel as the day, so "where am I" looks the same on both screens
+- Leads with a sentence as the first h2: "currently 11 days behind your reading intention" (or plan progress when there's no start date)
+- Three figures under a hairline, value first: "15% / of your plan", "5 / days in a row", "4,741 / verses read". Figures are text, never headings
+- Below: "last 7 days" (h2), a plain total ("397 verses on 5 of the last 7 days") and one-hue bars on a baseline; the best day is labelled, any day can be tapped for its count
 
-- Background: `#4d614f`
-- Text: white, Manrope, lowercase
-- Arrow icon: right-aligned
-- Shadow: `0 8px 40px rgba(77,97,79,0.25)`
+### 7.7 navigation bar
 
-### 7.7 stat card (analytics)
+Fixed to the bottom. Four items: read, plan, journey, settings — drawn SVG icons in one stroke weight.
 
-- Background: `rgba(227,226,223,0.35)` — very subtle tonal surface
-- No border
-- Label: 10px uppercase, `letter-spacing: 0.18em`, muted
-- Value: Manrope, 40px, weight 300
-- No bold numbers. No colours on the value itself.
+- Background: the page colour, 1px top rule; held to the 36rem content column on wide screens
+- Active item: primary icon in a primary-fixed pill, label weight 700
+- Inactive item: muted icon and label
 
-### 7.8 navigation bar
+### 7.8 page header
 
-Sticky to bottom. Three items: reading, analytics, settings.
-
-- Background: `#faf9f6` at 85% opacity, `backdrop-filter: blur(20px)`
-- Active item: `#4d614f`, filled icon variant
-- Inactive item: `#9ca3af`, 60% opacity
-- No border — floats above content with shadow
-
-### 7.9 top bar
-
-Same glassmorphism treatment as nav bar. Contains logo + nav links (desktop) or overflow menu (mobile).
+Every screen starts with `PageHeader`: the h1 (1.75rem, weight 700), an optional subtitle, an optional action on the right ("today" on the plan). It sits in the shared `.page` column (36rem, 20px gutter / 24px from 640px).
 
 ---
 
 ## 8. layout principles
 
-### 8.1 bento grid (chapter grid)
+### 8.1 chapter grid
 
-Use asymmetric bento grids. The chapter grid is a 4-column grid but deliberately breaks symmetry with a 2-column "upcoming" card mixed in. Avoid perfectly symmetrical 2×2 grids.
+The grid shows exactly the day's chapters, grouped under each book's name and flowing side by side (fixed 4.5rem tiles, wrapping). A day that crosses books ("deuteronomy 33 – joshua 1") stays on one row; a long day wraps onto more rows. No filler cards.
 
-```
-[ch 12 ✓] [ch 13 ✓] [ch 14 ~] [ch 15 □]
-[upcoming reflection — 2 cols] [ch 16 □] [ch 17 □]
-```
+### 8.2 lists
 
-**Chapter count extremes — implementation spec:**
+Settings and the plan are lists of rows: a label (with an optional description under it) on the left, the value or action on the right, a 1px outline rule between rows, 3.5rem minimum height. The plan groups its days under week headings ("week 8 · 5 of 7 read · days 50–56").
 
-Books range from 1 chapter (Obadiah, Philemon, 2 John, 3 John, Jude) to 150 chapters (Psalms). The grid must handle both ends without layout breaks.
+### 8.3 page column
 
-| Chapter count | Layout rule |
-|---|---|
-| 1 chapter | Single full-width tile (spans all 4 columns). No asymmetry card needed — the tile IS the grid. |
-| 2–3 chapters | Tiles fill normally from left; no "upcoming" asymmetry card injected (not enough tiles to offset it). |
-| 4–11 chapters | Standard 4-column grid; inject asymmetry card after the first full row (after tile 4). |
-| 12–149 chapters | Standard 4-column grid with asymmetry card after row 1. Grid scrolls vertically — no pagination. |
-| 150 chapters (Psalms) | Standard 4-column grid, 38 rows. No pagination — the grid is a continuous scroll within the page. Tiles are 48×48px minimum; at 4 columns the Psalms grid is ~450px tall which is acceptable. |
-
-**Tile sizing:** Fixed at `min 44×44px` (touch target minimum). On narrow viewports (< 360px), switch to a 3-column grid rather than shrinking tiles below 44px.
-
-**The "upcoming" asymmetry card:** Only injected when the book has ≥ 4 chapters AND at least one tile in the first row is unread. Never injected for single-chapter books. Its label is the plan day label (e.g., "today · day 42") or omitted if the book is not in today's plan range.
-
-### 8.2 quick action cards
-
-2-column grid. Left card: flat bg-surface. Right card: tertiary-fixed tint. Minimum height 120px. Content aligned to bottom.
-
-### 8.3 page max-width
-
-All screens: `max-width: 48rem` (768px), `margin: 0 auto`. On mobile, full width with `padding: 0 var(--space-6)`.
+Every screen uses the `.page` column: `max-width: 36rem`, centred, gutter 1.25rem (1.5rem from 640px). The bottom nav holds to the same column.
 
 ---
 
@@ -311,19 +287,17 @@ All screens: `max-width: 48rem` (768px), `margin: 0 auto`. On mobile, full width
 - Use lowercase for all UI text (headlines, labels, buttons, nav)
 - Use Manrope for all UI chrome (labels, buttons, headings)
 - Use Inter for all reading text (verse labels, body)
-- Define depth through background colour shifts, not borders
-- Use tonal layering (surface → surface-container-low → white) for hierarchy
-- Use thin (300 wght) Manrope for large display numbers — creates editorial feel
-- Keep horizontal margins at minimum 24px
+- Define depth through background colour shifts; use a 1px outline rule only between list rows
+- Give each screen one committed colour moment (the green day panel), and keep the rest quiet
+- Lead with the sentence, then the numbers; numbers are text, never headings
+- Keep the page gutter at 20px (24px from 640px)
 
 ### don't
 - Never hardcode a hex value in a component file
-- Never use `font-weight: bold`, `700`, or `800` in UI chrome
-- Never use pure black (`#000000`) — use `#1b1c1a`
-- Never use 1px solid borders for structural separation
+- Never use weight 800 or 900, gradients, glass / blur, or text-glyph icons (✕ › ✓) — icons are drawn SVG
+- Never use pure black (`#000000`) — use `#161a16`
 - Never add badges, pulsing effects, fire emojis, or streak celebrations
-- Never use "you're behind" or "you missed" language anywhere
-- Never use a perfectly symmetrical 2×2 grid — always break the pattern
+- Never use "you're behind" on its own or "you missed" anywhere — an earlier unread day is "not read yet"
 - Never render Bible verse text inline in Lectio — all reading happens in jw.org
 
 ---
@@ -341,15 +315,15 @@ All screens: `max-width: 48rem` (768px), `margin: 0 auto`. On mobile, full width
 
 ## 12. theming
 
-Three themes, toggled in settings and persisted in localStorage:
+Four choices in settings: **match device** (the default), light, dark, sepia. "match device" follows the system's light / dark setting and keeps following it while the app is open; a saved choice is kept in localStorage. An inline script in `app/layout.tsx` applies the theme before first paint.
 
 | theme | bg-page | bg-surface | primary |
 |---|---|---|---|
-| light (default) | `#faf9f6` | `#f4f3f0` | `#4d614f` |
-| dark | `#1b1c1a` | `#2f312f` | `#b6ccb6` |
-| sepia | `#f5f0e8` | `#ede8dc` | `#5c6b3a` |
+| light | `#f6f3ec` | `#ece7dc` | `#1f4d36` |
+| dark | `#121512` | `#1c211d` | `#9fd0ac` |
+| sepia | `#f3ecdf` | `#e8dfcd` | `#4d5a24` |
 
-CSS custom properties are re-defined on `:root[data-theme="dark"]` etc. Components use tokens only — they never need to know which theme is active.
+Dark and sepia re-define the custom properties on `html[data-theme="dark"]` / `html[data-theme="sepia"]`. Each theme sets `color-scheme` so the browser's own controls (date picker, scrollbars) match. Components use tokens only — they never need to know which theme is active.
 
 ---
 
@@ -358,3 +332,4 @@ CSS custom properties are re-defined on `:root[data-theme="dark"]` etc. Componen
 | version | date | notes |
 |---|---|---|
 | 1.0 | 2026-03-28 | Initial draft, based on stitch_letico reference designs |
+| 2.0 | 2026-12-03 | Bolder identity after the design critique: warm paper and one committed green, solid buttons, green day panel; verse picker with tap-first / tap-last verses; journey summary; plan grouped by week; "match device" theme |

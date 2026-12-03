@@ -11,6 +11,7 @@ function ThemeHarness() {
       <span data-testid="theme-value">{theme}</span>
       <button onClick={() => setTheme('dark')}>dark</button>
       <button onClick={() => setTheme('light')}>light</button>
+      <button onClick={() => setTheme('auto')}>auto</button>
     </div>
   );
 }
@@ -47,5 +48,33 @@ describe('useTheme', () => {
       expect(screen.getByTestId('theme-value')).toHaveTextContent('light');
       expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
     });
+  });
+
+  it('matches the device by default, and goes back to it', async () => {
+    const listeners: Array<() => void> = [];
+    let dark = true;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('dark') && dark,
+      addEventListener: (_: string, fn: () => void) => listeners.push(fn),
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+
+    render(<ThemeHarness />);
+    await waitFor(() => {
+      expect(screen.getByTestId('theme-value')).toHaveTextContent('auto');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    });
+
+    // the device switches to light while the app is open
+    dark = false;
+    listeners.forEach((fn) => fn());
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'dark' }));
+    expect(localStorage.getItem('lectio_theme')).toBe('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'auto' }));
+    expect(localStorage.getItem('lectio_theme')).toBeNull();
+    // @ts-expect-error — jsdom has no matchMedia; remove the stub
+    delete window.matchMedia;
   });
 });
