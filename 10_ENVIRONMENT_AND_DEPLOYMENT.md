@@ -176,6 +176,7 @@ pnpm e2e
 1. Run migrations on production: `supabase db push --project-ref prod-ref`
 2. Run seed on first deploy: `pnpm db:seed --env=production`
 3. Enable Realtime on `verse_reads` in production dashboard
+4. Keep a free project from pausing: add the `SUPABASE_URL` and `SUPABASE_ANON_KEY` repository secrets. `.github/workflows/keep-supabase-awake.yml` then reads one row twice a week. A project that has already paused must be restored once from the dashboard.
 
 ---
 
