@@ -1,4 +1,4 @@
-import { UnauthorizedException, type ExecutionContext } from '@nestjs/common';
+import { InternalServerErrorException, UnauthorizedException, type ExecutionContext } from '@nestjs/common';
 import { AuthGuard, CredentialCache } from './auth.guard';
 import { mockSupabase, mockProvider, type RecordedQuery } from '../testing/mock-supabase';
 import type { SupabaseProvider } from '../supabase/supabase.provider';
@@ -9,9 +9,10 @@ function context(headers: Record<string, string>) {
   return { ctx, request };
 }
 
-function setup(guestRow: { id: string } | null = { id: 'guest-user' }) {
+function setup(guestRow: { id: string } | null | 'db-down' = { id: 'guest-user' }) {
   const db = mockSupabase({
-    from: (q: RecordedQuery) => (q.table === 'users' && guestRow ? { data: guestRow } : { error: { message: 'none' } }),
+    from: (q: RecordedQuery) =>
+      guestRow === 'db-down' ? { error: { message: 'down' } } : q.table === 'users' ? { data: guestRow } : {},
   });
   const guard = new AuthGuard(mockProvider(db.client) as unknown as SupabaseProvider);
   return { guard, db };
@@ -68,6 +69,13 @@ describe('AuthGuard', () => {
   it('returns 401 for an unknown guest token', async () => {
     const { guard } = setup(null);
     await expect(guard.canActivate(context({ 'x-guest-token': 'nope' }).ctx)).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('reports a failed guest lookup as a server error, not as an unknown guest', async () => {
+    const { guard } = setup('db-down');
+    await expect(guard.canActivate(context({ 'x-guest-token': 'g-1' }).ctx)).rejects.toThrow(
+      InternalServerErrorException,
+    );
   });
 });
 

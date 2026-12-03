@@ -20,11 +20,14 @@
  *
  * If the browser blocks site storage the Supabase client can't be created;
  * the app then runs as a guest (sign-in unavailable) instead of crashing.
+ *
+ * A guest the API no longer knows (401 — archived after long inactivity) can
+ * never work again, so a fresh guest is started instead of failing forever.
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AuthContext } from '../lib/api';
-import { createGuest, migrateGuest } from '../lib/api';
+import { ApiError, createGuest, migrateGuest } from '../lib/api';
 import { getBrowserSupabaseClient } from '../lib/supabase';
 import { getGuestToken, setGuestToken, clearGuestToken } from '../lib/authStorage';
 import { logger } from '../lib/logger';
@@ -127,6 +130,20 @@ export function useAuth(): AuthState {
       subscription?.unsubscribe();
     };
   }, [attempt, queryClient]);
+
+  useEffect(() => {
+    if (auth?.type !== 'guest') return;
+    const token = auth.guestToken;
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated' || event.action.type !== 'error') return;
+      const err = event.action.error;
+      if (!(err instanceof ApiError) || err.status !== 401 || getGuestToken() !== token) return;
+      logger.action('guest:unknown:reprovision');
+      clearGuestToken();
+      setAuth(null);
+      setAttempt((n) => n + 1);
+    });
+  }, [auth, queryClient]);
 
   return { auth, isProvisioning, provisionFailed, retryProvision };
 }

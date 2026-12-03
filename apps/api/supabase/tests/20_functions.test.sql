@@ -87,5 +87,46 @@ BEGIN
   ASSERT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'verse_reads'),
     'verse_reads in realtime publication';
 
+  -- 003: time zones — offsets and unknown names fall back to UTC (no 500s)
+  ASSERT public.safe_tz('Asia/Kolkata') = 'Asia/Kolkata', 'known zone kept';
+  ASSERT public.safe_tz('+05:30') = 'UTC', 'offset refused (Postgres reads it backwards)';
+  ASSERT public.safe_tz('-0800') = 'UTC', 'offset refused';
+  ASSERT public.safe_tz('UTC+5') = 'UTC', 'POSIX offset refused';
+  ASSERT public.safe_tz('Mars/Olympus') = 'UTC', 'unknown zone refused';
+  ASSERT public.safe_tz(NULL) = 'UTC', 'missing zone';
+  ASSERT public.reading_streak(u, 'Mars/Olympus') = 0, 'unknown zone does not raise';
+  ASSERT (SELECT COUNT(*) FROM public.daily_read_counts(u, 7, '+05:30')) = 7, 'offset does not raise';
+  INSERT INTO verse_reads (user_id, verse_id, read_at) VALUES (u, 1, now()), (u, 2, now() - interval '1 day');
+  ASSERT public.reading_streak(u, 'Asia/Kolkata') = 2, 'streak via safe_tz';
+  ASSERT (SELECT SUM(count) FROM public.daily_read_counts(u, 7, 'Asia/Kolkata')) = 2, 'counts via safe_tz';
+
+  -- 003: only the API writes; reads stay readable for Realtime
+  ASSERT NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'users' AND cmd = 'UPDATE'), 'no user UPDATE policy';
+  ASSERT NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'verse_reads' AND cmd IN ('INSERT', 'DELETE')),
+    'no verse_reads write policies';
+  ASSERT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'verse_reads' AND cmd = 'SELECT'), 'read policy kept';
+  ASSERT NOT has_function_privilege('anon', 'public.archive_inactive_guests(interval)', 'EXECUTE'),
+    'anon cannot archive guests';
+
+  -- 003: inactive guests are archived (soft), active and new ones are not
+  INSERT INTO users (id, email, guest_token, created_at) VALUES
+    ('00000000-0000-0000-0000-0000000000c1', NULL, 'old-idle',   now() - interval '200 days'),
+    ('00000000-0000-0000-0000-0000000000c2', NULL, 'old-active', now() - interval '200 days'),
+    ('00000000-0000-0000-0000-0000000000c3', NULL, 'brand-new',  now());
+  INSERT INTO verse_reads (user_id, verse_id, read_at) VALUES
+    ('00000000-0000-0000-0000-0000000000c1', 1, now() - interval '150 days'),
+    ('00000000-0000-0000-0000-0000000000c2', 1, now() - interval '5 days');
+  n := public.archive_inactive_guests('90 days');
+  ASSERT n = 1, format('archived %s guests', n);
+  ASSERT (SELECT archived_at IS NOT NULL FROM users WHERE guest_token = 'old-idle'), 'idle guest archived';
+  ASSERT (SELECT COUNT(*) FROM verse_reads WHERE user_id = '00000000-0000-0000-0000-0000000000c1') = 1,
+    'archived guest keeps its reads';
+  ASSERT (SELECT archived_at IS NULL FROM users WHERE id = u), 'signed-in users untouched';
+
+  -- 003: deleting a user removes their archived reads too
+  ASSERT (SELECT COUNT(*) FROM archived_verse_reads WHERE user_id = u) = 2, 'user has archived reads';
+  DELETE FROM users WHERE id = u;
+  ASSERT (SELECT COUNT(*) FROM archived_verse_reads WHERE user_id = u) = 0, 'archived reads cascade';
+
   RAISE NOTICE 'all SQL function tests passed';
 END $$;

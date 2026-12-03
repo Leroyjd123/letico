@@ -11,8 +11,18 @@ import type { Request } from 'express';
 
 export const DEFAULT_TIME_ZONE = 'UTC';
 
+/**
+ * Zone NAMES only, matching the database's safe_tz(): offsets such as
+ * "+05:30" or "UTC+5" are refused, because Postgres reads them as POSIX
+ * (the opposite sign) and the two sides would disagree about "today".
+ */
+const ZONE_NAME = /^[A-Za-z][A-Za-z0-9_/+-]*$/;
+const POSIX_OFFSET = /^(UTC|GMT)[+-]/i;
+
 export function resolveTimeZone(raw: unknown): string {
-  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 64) return DEFAULT_TIME_ZONE;
+  if (typeof raw !== 'string' || raw.length > 64 || !ZONE_NAME.test(raw) || POSIX_OFFSET.test(raw)) {
+    return DEFAULT_TIME_ZONE;
+  }
   try {
     // Throws RangeError for unknown zones. Return the caller's spelling: ICU
     // may canonicalise to legacy names (Asia/Kolkata → Asia/Calcutta).

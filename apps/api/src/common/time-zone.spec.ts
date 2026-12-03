@@ -8,6 +8,11 @@ describe('time-zone helpers', () => {
     expect(resolveTimeZone(['Asia/Kolkata'])).toBe('UTC');
   });
 
+  it('refuses offsets, which Postgres would read with the opposite sign', () => {
+    for (const raw of ['+05:30', '-0800', 'UTC+5', 'GMT-3', '']) expect(resolveTimeZone(raw)).toBe('UTC');
+    expect(resolveTimeZone('Etc/GMT+5')).toBe('Etc/GMT+5'); // a real IANA name
+  });
+
   it('computes the local calendar date, not the UTC one', () => {
     const at = new Date('2026-03-01T20:00:00Z'); // 01:30 on Mar 2 in India, noon Mar 1 in LA
     expect(localDate('UTC', at)).toBe('2026-03-01');

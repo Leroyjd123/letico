@@ -27,6 +27,7 @@ import {
 import type { Request } from 'express';
 import { InjectSupabase } from '../supabase/inject-supabase.decorator';
 import { SupabaseProvider } from '../supabase/supabase.provider';
+import { dbError } from '../common/db-errors';
 
 const CACHE_TTL_MS = 60_000;
 const CACHE_MAX_ENTRIES = 5_000;
@@ -114,8 +115,11 @@ export class AuthGuard implements CanActivate {
       .select('id')
       .eq('guest_token', guestToken)
       .is('archived_at', null)
-      .single();
-    if (error || !data) return null;
+      .maybeSingle();
+    // A failed lookup is a server error, not "unknown guest": a 401 tells the
+    // app the guest is gone for good and makes it start a new one.
+    if (error) dbError('AUTH_LOOKUP_FAILED', error);
+    if (!data) return null;
 
     const userId = (data as { id: string }).id;
     this.cache.set(key, userId, Date.now() + CACHE_TTL_MS);

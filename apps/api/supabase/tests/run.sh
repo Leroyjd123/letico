@@ -12,4 +12,6 @@ psql -f "$mig/001_initial_schema.sql"
 psql -f "$here/10_fixture.sql"
 psql -f "$mig/002_integrity_and_performance.sql"
 psql -f "$mig/002_integrity_and_performance.sql"   # must be idempotent
+psql -f "$mig/003_permissions_time_zones_cleanup.sql"
+psql -f "$mig/003_permissions_time_zones_cleanup.sql"   # must be idempotent
 psql -f "$here/20_functions.test.sql"
