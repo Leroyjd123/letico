@@ -100,7 +100,7 @@ describe('ReadPageClient', () => {
     const matthew = screen.getByRole('group', { name: /matthew chapters/i });
     expect(within(matthew).getByRole('button', { name: /matthew 1, unread/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /deuteronomy 34, read/i })).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: '50% complete' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '50% of this day read' })).toBeInTheDocument();
   });
 
   it('marks a chapter read instantly (optimistic) and queues only its unread verses', async () => {
@@ -108,7 +108,7 @@ describe('ReadPageClient', () => {
     const tile = await screen.findByRole('button', { name: /matthew 1, unread/i });
     await userEvent.click(tile);
     expect(await screen.findByRole('button', { name: /matthew 1, read/i })).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: '100% complete' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '100% of this day read' })).toBeInTheDocument();
     await waitFor(() => expect(record).toHaveBeenCalledWith('mark', [103, 104, 105]));
   });
 

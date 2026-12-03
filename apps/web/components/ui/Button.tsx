@@ -7,7 +7,8 @@
  * All colours reference CSS custom properties — no hardcoded hex values.
  *
  * Design rules:
- * - primary: gradient pill, white text
+ * - primary: solid pill in the primary colour
+ * - inverse: solid pill for use on the green day panel (panel text colour)
  * - ghost:   transparent fill, primary-coloured border + text
  * - text:    no background, no border — plain text tap target
  * - Scale to 0.94 on :active via CSS (no JS)
@@ -15,7 +16,7 @@
  */
 import { type CSSProperties, type ButtonHTMLAttributes } from 'react';
 
-type ButtonVariant = 'primary' | 'ghost' | 'text';
+type ButtonVariant = 'primary' | 'inverse' | 'ghost' | 'text';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -32,8 +33,14 @@ const SIZE_STYLES: Record<ButtonSize, CSSProperties> = {
 
 const VARIANT_STYLES: Record<ButtonVariant, CSSProperties> = {
   primary: {
-    background: 'linear-gradient(135deg, var(--color-primary), var(--color-primary-container))',
-    color: 'var(--color-on-primary, #ffffff)',
+    background: 'var(--color-primary)',
+    color: 'var(--color-on-primary)',
+    borderRadius: 'var(--radius-full)',
+    border: 'none',
+  },
+  inverse: {
+    background: 'var(--color-hero-fg)',
+    color: 'var(--color-hero-bg)',
     borderRadius: 'var(--radius-full)',
     border: 'none',
   },
@@ -58,7 +65,7 @@ const BUTTON_CSS = `
     align-items: center;
     justify-content: center;
     font-family: var(--font-headline);
-    font-weight: 500;
+    font-weight: 600;
     text-transform: lowercase;
     cursor: pointer;
     transition: opacity var(--duration-fast) var(--easing-standard),
@@ -76,7 +83,11 @@ const BUTTON_CSS = `
     cursor: not-allowed;
   }
   .lectio-btn:hover:not(:disabled) {
-    opacity: 0.88;
+    opacity: 0.9;
+  }
+  .lectio-btn--primary:hover:not(:disabled) {
+    opacity: 1;
+    background: var(--color-primary-container) !important;
   }
 `;
 
@@ -118,7 +129,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled}
-      className={`lectio-btn${className ? ` ${className}` : ''}`}
+      className={`lectio-btn lectio-btn--${variant}${className ? ` ${className}` : ''}`}
       style={combinedStyle}
       onClick={onClick}
       {...rest}

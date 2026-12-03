@@ -28,7 +28,7 @@ export const PlanActive: Story = {
 
 export const AnalyticsActive: Story = {
   parameters: {
-    nextjs: { navigation: { pathname: '/analytics' } },
+    nextjs: { navigation: { pathname: '/journey' } },
   },
 };
 

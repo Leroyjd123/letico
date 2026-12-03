@@ -10,44 +10,53 @@
  */
 
 export const COLOR_TOKENS = {
-  // Surface hierarchy
-  bgPage: '#faf9f6',
-  bgSurface: '#f4f3f0',
-  bgElevated: '#ffffff',
+  // Surface hierarchy — warm paper
+  bgPage: '#f6f3ec',
+  bgSurface: '#ece7dc',
+  bgElevated: '#fffdf8',
 
-  // Primary palette
-  primary: '#4d614f',
-  primaryContainer: '#657a67',
-  primaryFixed: '#d2e8d1',
-  onPrimary: '#ffffff',
+  // Primary palette — deep forest green
+  primary: '#1f4d36',
+  primaryContainer: '#2c6447',
+  primaryFixed: '#d6e7d8',
+  onPrimary: '#f6f3ec',
 
   // Text
-  textPrimary: '#1b1c1a',
-  textSecondary: '#434842',
+  textPrimary: '#161a16',
+  textSecondary: '#3b423b',
   // ≥ 4.5:1 on every light surface (WCAG AA for body text)
-  textMuted: '#6f6c69',
-  textInverse: '#ffffff',
+  textMuted: '#5f655d',
+  textInverse: '#f6f3ec',
 
-  // Tertiary (cool accent)
-  tertiary: '#4b5f6a',
-  tertiaryFixed: '#d1e5f3',
+  // Accent — warm marigold, for "today" markers only
+  tertiary: '#a8661a',
+  tertiaryFixed: '#f3e2c4',
+
+  // The day's reading panel: the one committed colour surface
+  heroBg: '#1f4d36',
+  heroFg: '#f6f3ec',
+  heroMuted: 'rgba(246,243,236,0.78)',
+  heroTrack: 'rgba(246,243,236,0.22)',
+
+  // Progress bar track — visible on page and surface alike
+  track: 'rgba(22,26,22,0.12)',
 
   // State colours
-  stateBorder: 'rgba(77,97,79,0.1)',
-  statePartialFill: 'rgba(77,97,79,0.15)',
+  stateBorder: 'rgba(31,77,54,0.12)',
+  statePartialFill: 'rgba(31,77,54,0.16)',
 
   // Ghost border (high-density fallback only)
-  ghostBorder: 'rgba(195,200,192,0.2)',
+  ghostBorder: 'rgba(190,184,170,0.3)',
 
   // Analytics
-  statCardBg: 'rgba(227,226,223,0.35)',
+  statCardBg: '#ece7dc',
 
   // Structural
-  outline: 'rgba(27,28,26,0.1)',
+  outline: 'rgba(22,26,22,0.12)',
 
   // Semantic states
-  success: '#487856',
-  error: '#b00020',
+  success: '#2f6b45',
+  error: '#a3242f',
 } as const;
 
 export const SPACE_TOKENS = {
@@ -92,9 +101,9 @@ export const EASING_TOKENS = {
 } as const;
 
 export const SHADOW_TOKENS = {
-  floating: '0 8px 40px rgba(27,28,26,0.08)',
-  continuePill: '0 8px 40px rgba(77,97,79,0.25)',
-  card: '0 2px 8px rgba(27,28,26,0.08)',
+  floating: '0 8px 24px rgba(22,26,22,0.10)',
+  continuePill: '0 8px 24px rgba(31,77,54,0.25)',
+  card: '0 1px 2px rgba(22,26,22,0.06), 0 4px 12px rgba(22,26,22,0.06)',
 } as const;
 
 /**

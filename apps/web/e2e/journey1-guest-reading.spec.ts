@@ -42,7 +42,7 @@ test.describe('Journey 1 — Guest reading', () => {
   });
 
   test('progress updates after marking chapters read', async ({ page }) => {
-    await page.goto('/analytics');
+    await page.goto('/journey');
     await expect(page.getByRole('heading', { name: /your journey/i })).toBeVisible({ timeout: 10_000 });
   });
 });

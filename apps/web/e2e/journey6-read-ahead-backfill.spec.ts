@@ -41,7 +41,7 @@ test.describe('Journey 6 — Read-ahead and backfill', () => {
   });
 
   test('journey page renders', async ({ page }) => {
-    await page.goto('/analytics');
+    await page.goto('/journey');
     await expect(page.getByRole('heading', { name: /your journey/i })).toBeVisible({ timeout: 10_000 });
   });
 });

@@ -15,15 +15,13 @@
 
 /* Theme-aware utility variables that sit on top of the base design tokens */
 :root {
-  --paper-grain-opacity: 0.02;
-  --glass-nav-bg: rgba(250, 249, 246, 0.88);
-  --modal-overlay-bg: rgba(250, 249, 246, 0.84);
-  --chapter-partial-fill: rgba(77, 97, 79, 0.22);
-  --chapter-unread-border: rgba(77, 97, 79, 0.12);
-  --chapter-hover-overlay: rgba(77, 97, 79, 0.08);
-  --read-hover-overlay: rgba(27, 28, 26, 0.28);
+  --modal-overlay-bg: rgba(22, 26, 22, 0.42);
+  --chapter-partial-fill: rgba(31, 77, 54, 0.22);
+  --chapter-unread-border: rgba(31, 77, 54, 0.18);
+  --chapter-hover-overlay: rgba(31, 77, 54, 0.08);
+  --read-hover-overlay: rgba(22, 26, 22, 0.28);
   /* Height of the fixed bottom navigation (excluding the safe-area inset) */
-  --nav-height: 3.5rem;
+  --nav-height: 4rem;
 }
 
 /* Keep page content clear of the fixed bottom nav + home indicator */
@@ -104,19 +102,6 @@ body {
   min-height: 100%;
 }
 
-/* ─── Paper grain texture — fixed overlay, very subtle (<5% opacity) ─────── */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9999;
-  opacity: var(--paper-grain-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23noise)'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 300px 300px;
-}
-
 /* ─── Verse range slider thumb ──────────────────────────────────────────────── */
 .verse-range-input::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -162,17 +147,14 @@ body::before {
   height: 0;
 }
 
-/* ─── Glass nav utility ──────────────────────────────────────────────────────── */
-.glass-nav {
-  background: var(--glass-nav-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+/* ─── Bottom navigation ─────────────────────────────────────────────────────── */
+.app-nav {
+  background: var(--color-bg-page);
+  border-top: 1px solid var(--color-outline);
 }
 
 .verse-selector-overlay {
   background: var(--modal-overlay-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 .verse-selector-sheet {
@@ -219,64 +201,68 @@ body::before {
 
 /* ─── Dark theme ────────────────────────────────────────────────────────────── */
 html[data-theme='dark'] {
-  --color-bg-page: #1b1c1a;
-  --color-bg-surface: #2f312f;
-  --color-bg-elevated: #3a3d3a;
-  --color-primary: #b6ccb6;
-  --color-primary-container: #c8d8c8;
-  --color-primary-fixed: #4d614f;
-  --color-on-primary: #1b1c1a;
-  --color-text-primary: #e8e6e1;
-  --color-text-secondary: #d0cecb;
-  --color-text-muted: #aaa8a3;
-  --color-text-inverse: #1b1c1a;
-  --color-tertiary: #8ab0c4;
-  --color-tertiary-fixed: #2a3f4a;
-  --color-state-border: rgba(182, 204, 182, 0.1);
-  --color-state-partial-fill: rgba(182, 204, 182, 0.15);
+  --color-bg-page: #121512;
+  --color-bg-surface: #1c211d;
+  --color-bg-elevated: #252b26;
+  --color-primary: #9fd0ac;
+  --color-primary-container: #b9e0c3;
+  --color-primary-fixed: #24412f;
+  --color-on-primary: #0d1a12;
+  --color-text-primary: #ebe8e1;
+  --color-text-secondary: #cfccc4;
+  --color-text-muted: #a6a59d;
+  --color-text-inverse: #0d1a12;
+  --color-tertiary: #e0a54f;
+  --color-tertiary-fixed: #3d2e17;
+  --color-hero-bg: #1d3b2a;
+  --color-hero-fg: #eef3ea;
+  --color-hero-muted: rgba(238, 243, 234, 0.74);
+  --color-hero-track: rgba(238, 243, 234, 0.2);
+  --color-track: rgba(235, 232, 225, 0.14);
+  --color-state-border: rgba(159, 208, 172, 0.14);
+  --color-state-partial-fill: rgba(159, 208, 172, 0.18);
   --color-ghost-border: rgba(120, 130, 120, 0.2);
-  --color-stat-card-bg: rgba(60, 65, 60, 0.35);
-  --color-overlay: rgba(232, 230, 225, 0.25);
-  --color-outline: rgba(232, 230, 225, 0.1);
-  --color-success: #7aab8e;
-  --color-error: #ef9a9a;
-  --paper-grain-opacity: 0.014;
-  --glass-nav-bg: rgba(27, 28, 26, 0.82);
-  --modal-overlay-bg: rgba(27, 28, 26, 0.78);
-  --chapter-partial-fill: rgba(182, 204, 182, 0.2);
-  --chapter-unread-border: rgba(232, 230, 225, 0.12);
-  --chapter-hover-overlay: rgba(232, 230, 225, 0.08);
-  --read-hover-overlay: rgba(232, 230, 225, 0.12);
+  --color-stat-card-bg: #1c211d;
+  --color-outline: rgba(235, 232, 225, 0.12);
+  --color-success: #8cc79d;
+  --color-error: #f0a0a0;
+  --modal-overlay-bg: rgba(0, 0, 0, 0.55);
+  --chapter-partial-fill: rgba(159, 208, 172, 0.22);
+  --chapter-unread-border: rgba(235, 232, 225, 0.14);
+  --chapter-hover-overlay: rgba(235, 232, 225, 0.08);
+  --read-hover-overlay: rgba(235, 232, 225, 0.12);
 }
 
 /* ─── Sepia theme ───────────────────────────────────────────────────────────── */
 html[data-theme='sepia'] {
-  --color-bg-page: #f5f0e8;
-  --color-bg-surface: #ede8dc;
-  --color-bg-elevated: #faf7f0;
-  --color-primary: #5c6b3a;
-  --color-primary-container: #7a8c4a;
-  --color-primary-fixed: #d8e4c0;
-  --color-on-primary: #ffffff;
-  --color-text-primary: #2c2a25;
-  --color-text-secondary: #4f4c45;
-  --color-text-muted: #6c6657;
-  --color-text-inverse: #ffffff;
-  --color-tertiary: #6b5a3a;
-  --color-tertiary-fixed: #e8dcc8;
-  --color-state-border: rgba(92, 107, 58, 0.1);
-  --color-state-partial-fill: rgba(92, 107, 58, 0.15);
-  --color-ghost-border: rgba(150, 140, 120, 0.2);
-  --color-stat-card-bg: rgba(220, 215, 200, 0.35);
-  --color-overlay: rgba(44, 42, 37, 0.25);
-  --color-outline: rgba(44, 42, 37, 0.1);
-  --color-success: #527035;
+  --color-bg-page: #f3ecdf;
+  --color-bg-surface: #e8dfcd;
+  --color-bg-elevated: #faf5ea;
+  --color-primary: #4d5a24;
+  --color-primary-container: #5f6e2e;
+  --color-primary-fixed: #e0e6c4;
+  --color-on-primary: #f8f3e8;
+  --color-text-primary: #2a2620;
+  --color-text-secondary: #4a443a;
+  --color-text-muted: #645c4e;
+  --color-text-inverse: #f8f3e8;
+  --color-tertiary: #9a5a17;
+  --color-tertiary-fixed: #efdcbc;
+  --color-hero-bg: #4d5a24;
+  --color-hero-fg: #f8f3e8;
+  --color-hero-muted: rgba(248, 243, 232, 0.8);
+  --color-hero-track: rgba(248, 243, 232, 0.24);
+  --color-track: rgba(42, 38, 32, 0.13);
+  --color-state-border: rgba(77, 90, 36, 0.12);
+  --color-state-partial-fill: rgba(77, 90, 36, 0.16);
+  --color-ghost-border: rgba(150, 140, 120, 0.25);
+  --color-stat-card-bg: #e8dfcd;
+  --color-outline: rgba(42, 38, 32, 0.12);
+  --color-success: #4d6b2a;
   --color-error: #9b2335;
-  --paper-grain-opacity: 0.024;
-  --glass-nav-bg: rgba(245, 240, 232, 0.86);
-  --modal-overlay-bg: rgba(245, 240, 232, 0.84);
-  --chapter-partial-fill: rgba(92, 107, 58, 0.18);
-  --chapter-unread-border: rgba(92, 107, 58, 0.14);
-  --chapter-hover-overlay: rgba(92, 107, 58, 0.08);
-  --read-hover-overlay: rgba(44, 42, 37, 0.14);
+  --modal-overlay-bg: rgba(42, 38, 32, 0.42);
+  --chapter-partial-fill: rgba(77, 90, 36, 0.2);
+  --chapter-unread-border: rgba(77, 90, 36, 0.18);
+  --chapter-hover-overlay: rgba(77, 90, 36, 0.08);
+  --read-hover-overlay: rgba(42, 38, 32, 0.14);
 }

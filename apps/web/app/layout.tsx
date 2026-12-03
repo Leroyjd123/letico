@@ -23,7 +23,7 @@ const manrope = Manrope({
   subsets: ['latin'],
   variable: '--font-headline',
   display: 'swap',
-  weight: ['200', '300', '400', '500', '600'],
+  weight: ['300', '400', '500', '600', '700'],
 });
 
 const inter = Inter({

@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
-import { AnalyticsPageClient } from './AnalyticsPageClient';
+import { JourneyPageClient } from './JourneyPageClient';
 
 export const metadata: Metadata = {
-  title: 'analytics · lectio',
+  title: 'journey · lectio',
   description: 'your reading history at a glance',
 };
 
-export default function AnalyticsPage() {
+export default function JourneyPage() {
   return (
     <main
       style={{
@@ -17,7 +17,7 @@ export default function AnalyticsPage() {
         boxSizing: 'border-box',
       }}
     >
-      <AnalyticsPageClient />
+      <JourneyPageClient />
     </main>
   );
 }

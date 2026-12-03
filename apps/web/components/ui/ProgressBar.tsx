@@ -14,6 +14,10 @@ interface ProgressBarProps {
   height?: number | string;
   className?: string;
   style?: CSSProperties;
+  /** Defaults to --color-track, which shows on both page and surface. */
+  trackColor?: string;
+  /** Defaults to --color-primary. */
+  fillColor?: string;
 }
 
 export function ProgressBar({
@@ -22,6 +26,8 @@ export function ProgressBar({
   height = 6,
   className,
   style,
+  trackColor = 'var(--color-track)',
+  fillColor = 'var(--color-primary)',
 }: ProgressBarProps) {
   // Clamp value to valid range
   const clamped = Math.min(100, Math.max(0, value));
@@ -38,7 +44,7 @@ export function ProgressBar({
       style={{
         width: '100%',
         height: heightValue,
-        backgroundColor: 'var(--color-bg-surface)',
+        backgroundColor: trackColor,
         borderRadius: 'var(--radius-full)',
         overflow: 'hidden',
         ...style,
@@ -48,7 +54,7 @@ export function ProgressBar({
         style={{
           width: `${clamped}%`,
           height: '100%',
-          backgroundColor: 'var(--color-primary)',
+          backgroundColor: fillColor,
           borderRadius: 'var(--radius-full)',
           transition: `width var(--duration-base) var(--easing-standard)`,
         }}

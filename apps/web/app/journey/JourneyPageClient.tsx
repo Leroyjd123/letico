@@ -1,6 +1,6 @@
 'use client';
 /**
- * AnalyticsPageClient.tsx — Analytics screen data shell.
+ * JourneyPageClient.tsx — Analytics screen data shell.
  *
  * Data flow:
  *   1. useAuthContext() → AuthContext
@@ -20,7 +20,7 @@ import { ProgressGraph } from '../../components/analytics/ProgressGraph';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { RetryButton } from '../../components/ui/RetryButton';
 
-export function AnalyticsPageClient() {
+export function JourneyPageClient() {
   const { auth, userKey } = useAuthContext();
 
   const {
